@@ -1,0 +1,41 @@
+{
+  "project_info": {
+    "project_number": "927775586150",
+    "project_id": "reel-smart-project",
+    "storage_bucket": "reel-smart-project.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:927775586150:android:e1d21ecc5e457b7101faa7",
+        "android_client_info": {
+          "package_name": "com.reel_smart.fishing"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDL0pdOYq7cgrtMbBoIyx6kYk2Cc1h5peQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "927775586150-dmbfh5k4duibb0d6tuvafgjefabj5o5e.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "927775586150-35828skvf7uc97jtddtcr9hpeol7u7q5.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.reel-smart.reel-smartai"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
