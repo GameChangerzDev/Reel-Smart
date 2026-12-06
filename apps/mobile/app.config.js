@@ -1,0 +1,51 @@
+module.exports = {
+  expo: {
+    name: "ReelSmart",
+    slug: "reel-smart",
+    version: "1.0.0",
+    orientation: "portrait",
+    icon: "./assets/icon.png",
+    userInterfaceStyle: "automatic",
+    splash: {
+      image: "./assets/splash.png",
+      resizeMode: "contain",
+      backgroundColor: "#ffffff"
+    },
+    ios: {
+      supportsTablet: true,
+      bundleIdentifier: "com.reel-smart.reel-smartai",
+      googleServicesFile: "./GoogleService-Info.plist",
+      infoPlist: {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    android: {
+      adaptiveIcon: {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#ffffff"
+      },
+      package: "com.createinc.a0d94811d4bed4c27812aa3eee4f367d1",
+      googleServicesFile": "./google-services.json"
+    },
+    web: {
+      favicon": "./assets/favicon.png"
+    },
+    plugins: [
+      "expo-router",
+      "@react-native-firebase/app",
+      "@react-native-firebase/auth"
+    ],
+    experiments: {
+      typedRoutes: true
+    },
+    extra: {
+      router: {
+        origin: false
+      },
+      eas: {
+        projectId: "1de74ad4-1dfc-4a01-b9a6-6b3c132d53b8"
+      }
+    },
+    owner: "reelsmart"
+  }
+};
