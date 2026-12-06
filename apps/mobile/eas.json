@@ -24,10 +24,8 @@
     },
     "preview-android": {
       "distribution": "internal",
-      "platform": "android",
       "android": {
-        "buildType": "apk",
-        "applicationId": "com.createinc.a0d94811d4bed4c27812aa3eee4f367d1"
+        "buildType": "apk"
       },
       "env": {
         "SENTRY_DISABLE_AUTO_UPLOAD": "true",
@@ -38,10 +36,8 @@
     },
     "play-store-testing": {
       "distribution": "internal",
-      "platform": "android",
       "android": {
-        "buildType": "app-bundle",
-        "applicationId": "com.createinc.a0d94811d4bed4c27812aa3eee4f367d1"
+        "buildType": "app-bundle"
       },
       "env": {
         "SENTRY_DISABLE_AUTO_UPLOAD": "true",
@@ -52,10 +48,8 @@
     },
     "test-store-android": {
       "distribution": "internal",
-      "platform": "android",
       "android": {
-        "buildType": "apk",
-        "applicationId": "com.createinc.a0d94811d4bed4c27812aa3eee4f367d1"
+        "buildType": "apk"
       },
       "env": {
         "EXPO_PUBLIC_APP_ENV": "DEVELOPMENT",
@@ -67,7 +61,6 @@
     },
     "test-store-ios": {
       "distribution": "internal",
-      "platform": "ios",
       "env": {
         "EXPO_PUBLIC_APP_ENV": "DEVELOPMENT",
         "EXPO_PUBLIC_FORCE_PRO": "false",
@@ -78,10 +71,8 @@
     },
     "production": {
       "autoIncrement": true,
-      "platform": "android",
       "android": {
-        "buildType": "app-bundle",
-        "applicationId": "com.createinc.a0d94811d4bed4c27812aa3eee4f367d1"
+        "buildType": "app-bundle"
       },
       "env": {
         "EXPO_PUBLIC_APP_ENV": "PRODUCTION",
@@ -107,7 +98,6 @@
     },
     "production-ios": {
       "autoIncrement": true,
-      "platform": "ios",
       "env": {
         "EXPO_PUBLIC_APP_ENV": "PRODUCTION",
         "SENTRY_DISABLE_AUTO_UPLOAD": "true",
@@ -119,11 +109,7 @@
   "submit": {
     "production": {
       "ios": {
-        "language": "en-US",
-        "exportCompliance": {
-          "usesEncryption": false,
-          "encryptionExempt": true
-        }
+        "language": "en-US"
       },
       "android": {
         "applicationId": "com.createinc.a0d94811d4bed4c27812aa3eee4f367d1",
@@ -134,11 +120,7 @@
     },
     "promote-to-production": {
       "ios": {
-        "language": "en-US",
-        "exportCompliance": {
-          "usesEncryption": false,
-          "encryptionExempt": true
-        }
+        "language": "en-US"
       },
       "android": {
         "applicationId": "com.createinc.a0d94811d4bed4c27812aa3eee4f367d1",
@@ -149,11 +131,7 @@
     },
     "internal": {
       "ios": {
-        "language": "en-US",
-        "exportCompliance": {
-          "usesEncryption": false,
-          "encryptionExempt": true
-        }
+        "language": "en-US"
       },
       "android": {
         "applicationId": "com.createinc.a0d94811d4bed4c27812aa3eee4f367d1",
