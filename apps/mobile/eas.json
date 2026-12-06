@@ -26,7 +26,7 @@
         "simulator": false
       },
       "env": {
-        "REVENUECAT_API_KEY": "goog_LEgVnBX"
+        "REVENUECAT_API_KEY_IOS": "appl_PlaceholderIOSKey"
       }
     }
   },
