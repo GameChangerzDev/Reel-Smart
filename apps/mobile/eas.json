@@ -67,6 +67,9 @@
         "EXPO_PUBLIC_REVENUE_CAT_NATIVE_SDK": "true",
         "SENTRY_DISABLE_AUTO_UPLOAD": "true",
         "EXPO_USE_PRECOMPILED_MODULES": "0"
+      },
+      "ios": {
+        "buildConfiguration": "Debug"
       }
     },
     "production": {
