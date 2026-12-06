@@ -3,6 +3,11 @@ const { getConfig } = require('@expo/config');
 
 const projectRoot = path.resolve(__dirname, '..');
 
+if (process.env.EAS_BUILD_PLATFORM === 'ios') {
+  console.log('Skipping Android-only configuration checks for iOS.');
+  process.exit(0);
+}
+
 function fail(message) {
   console.error(`Android build configuration check failed: ${message}`);
   process.exit(1);
