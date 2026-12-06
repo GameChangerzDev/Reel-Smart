@@ -157,6 +157,7 @@ module.exports = {
       {
         ios: {
           useFrameworks: 'static',
+          enableSceneSupport: true,
         },
         android: {
           enableProguardInReleaseBuilds: true,
