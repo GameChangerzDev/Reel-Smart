@@ -15,12 +15,18 @@
       "distribution": "internal",
       "android": {
         "buildType": "app-bundle"
+      },
+      "env": {
+        "REVENUECAT_API_KEY": "goog_LEgVnBX"
       }
     },
     "test-store-ios": {
       "distribution": "internal",
       "ios": {
         "simulator": false
+      },
+      "env": {
+        "REVENUECAT_API_KEY": "goog_LEgVnBX"
       }
     }
   },
