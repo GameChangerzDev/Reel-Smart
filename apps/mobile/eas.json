@@ -18,7 +18,10 @@
       }
     },
     "test-store-ios": {
-      "distribution": "internal"
+      "distribution": "internal",
+      "ios": {
+        "simulator": false
+      }
     }
   },
   "submit": {

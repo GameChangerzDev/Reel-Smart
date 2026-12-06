@@ -32,4 +32,3 @@ android/
 
 # Sensitive files
 *.jks
-GoogleService-Info.plist

@@ -21,14 +21,14 @@ module.exports = {
     },
     android: {
       adaptiveIcon: {
-        "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#ffffff"
+        foregroundImage: "./assets/adaptive-icon.png",
+        backgroundColor: "#ffffff"
       },
       package: "com.createinc.a0d94811d4bed4c27812aa3eee4f367d1",
-      googleServicesFile": "./google-services.json"
+      googleServicesFile: "./google-services.json"
     },
     web: {
-      favicon": "./assets/favicon.png"
+      favicon: "./assets/favicon.png"
     },
     plugins: [
       "expo-router",
