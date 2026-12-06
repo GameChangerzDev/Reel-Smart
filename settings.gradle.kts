@@ -23,5 +23,7 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Reel-Smart"
-include(":app")
+include(":android-native")
 include(":shared")
+
+project(":android-native").projectDir = file("android-native")
