@@ -32,3 +32,8 @@ android/
 
 # Sensitive files
 *.jks
+
+.yarn/cache/
+.yarn/unplugged/
+.yarn/install-state.gz
+.yarn/build-state.yml
