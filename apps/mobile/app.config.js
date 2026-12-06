@@ -1,5 +1,9 @@
+const appJson = require('./app.json');
+
 module.exports = {
+  ...appJson,
   expo: {
+    ...appJson.expo,
     name: "ReelSmart",
     slug: "reel-smart",
     version: "1.0.0",
@@ -39,6 +43,7 @@ module.exports = {
       typedRoutes: true
     },
     extra: {
+      ...appJson.expo?.extra,
       router: {
         origin: false
       },
