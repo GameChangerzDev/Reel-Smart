@@ -11,10 +11,11 @@
   },
   "dependencies": {
     "@google/generative-ai": "^0.17.0",
-    "@react-native-firebase/app": "^21.11.0",
-    "@react-native-firebase/auth": "^21.11.0",
+    "@react-native-firebase/app": "^22.1.0",
+    "@react-native-firebase/auth": "^22.1.0",
     "expo": "~54.0.0",
     "expo-constants": "~18.0.13",
+    "expo-dev-client": "~5.0.0",
     "expo-linking": "~8.0.12",
     "expo-router": "~6.0.24",
     "expo-status-bar": "~2.0.0",
