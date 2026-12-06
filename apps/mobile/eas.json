@@ -21,12 +21,13 @@
       }
     },
     "test-store-ios": {
+      "developmentClient": true,
       "distribution": "internal",
       "ios": {
         "simulator": false
       },
       "env": {
-        "REVENUECAT_API_KEY_IOS": "appl_PlaceholderIOSKey"
+        "REVENUECAT_API_KEY_IOS": "appl_TestStoreKeyPlaceholder"
       }
     }
   },
