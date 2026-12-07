@@ -1,7 +1,7 @@
 /** @type {import('@expo/config').ExpoConfig} */
 module.exports = {
   name: 'Reel-Smart',
-  slug: '0d94811d-4bed-4c27-812a-a3eee4f367d1',
+  slug: 'reel-smart',
   version: '1.1.0',
   orientation: 'portrait',
   // Keep this aligned with the owner of extra.eas.projectId.
