@@ -4,10 +4,8 @@ module.exports = {
   slug: '0d94811d-4bed-4c27-812a-a3eee4f367d1',
   version: '1.1.0',
   orientation: 'portrait',
-  // owner is required so Expo Go can resolve the correct EAS project.
-  // Without it, the Expo infrastructure cannot route the bundler connection
-  // and returns 502 Bad Gateway when scanning the QR code.
-  owner: 'create-inc',
+  // Keep this aligned with the owner of extra.eas.projectId.
+  owner: 'reelsmart',
   // scheme must match app.json — used for deep-link auth callbacks.
   // Without this, auth redirects back to the app fail on real devices.
   scheme: 'reelsmartapp.0d94811d-4bed-4c27-812a-a3eee4f367d1',
