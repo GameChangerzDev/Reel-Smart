@@ -1,37 +1,148 @@
 {
+  "cli": {
+    "version": ">= 15.0.15",
+    "appVersionSource": "remote"
+  },
   "build": {
     "development": {
       "developmentClient": true,
-      "distribution": "internal"
+      "distribution": "internal",
+      "env": {
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true",
+        "EXPO_USE_PRECOMPILED_MODULES": "0"
+      }
     },
     "preview": {
       "distribution": "internal",
-      "android": {
-        "buildType": "apk"
+      "env": {
+        "EXPO_PUBLIC_APP_ENV": "PRODUCTION",
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true",
+        "EXPO_USE_PRECOMPILED_MODULES": "0",
+        "EXPO_PUBLIC_FORCE_PRO": "true",
+        "EXPO_PUBLIC_CREATE_ENV": "PRODUCTION"
       }
     },
-    "production": {},
-    "test-store-android": {
+    "preview-android": {
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true",
+        "EXPO_USE_PRECOMPILED_MODULES": "0",
+        "EXPO_PUBLIC_FORCE_PRO": "true",
+        "EXPO_PUBLIC_CREATE_ENV": "PRODUCTION"
+      }
+    },
+    "play-store-testing": {
       "distribution": "internal",
       "android": {
         "buildType": "app-bundle"
       },
       "env": {
-        "REVENUECAT_API_KEY": "goog_LEgVnBX"
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true",
+        "EXPO_USE_PRECOMPILED_MODULES": "0",
+        "EXPO_PUBLIC_FORCE_PRO": "false",
+        "EXPO_PUBLIC_CREATE_ENV": "PRODUCTION"
+      }
+    },
+    "test-store-android": {
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_APP_ENV": "DEVELOPMENT",
+        "EXPO_PUBLIC_FORCE_PRO": "false",
+        "EXPO_PUBLIC_REVENUE_CAT_NATIVE_SDK": "true",
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true",
+        "EXPO_USE_PRECOMPILED_MODULES": "0"
       }
     },
     "test-store-ios": {
-      "developmentClient": true,
       "distribution": "internal",
+      "developmentClient": true,
       "ios": {
-        "simulator": false
+        "buildConfiguration": "Debug"
       },
       "env": {
-        "REVENUECAT_API_KEY_IOS": "test_NSsOEffnHsgbmaWfdCGkVnwbz"
+        "EXPO_PUBLIC_APP_ENV": "DEVELOPMENT",
+        "EXPO_PUBLIC_FORCE_PRO": "false",
+        "EXPO_PUBLIC_REVENUE_CAT_NATIVE_SDK": "true",
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true",
+        "EXPO_USE_PRECOMPILED_MODULES": "0"
+      }
+    },
+    "production": {
+      "autoIncrement": true,
+      "android": {
+        "buildType": "app-bundle"
+      },
+      "env": {
+        "EXPO_PUBLIC_APP_ENV": "PRODUCTION",
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true",
+        "EXPO_USE_PRECOMPILED_MODULES": "0",
+        "EXPO_PUBLIC_CREATE_ENV": "PRODUCTION"
+      }
+    },
+    "android-smoke": {
+      "extends": "production",
+      "distribution": "internal",
+      "autoIncrement": false,
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_APP_ENV": "PRODUCTION",
+        "EXPO_PUBLIC_REVENUE_CAT_NATIVE_SDK": "true",
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true",
+        "EXPO_USE_PRECOMPILED_MODULES": "0",
+        "EXPO_PUBLIC_CREATE_ENV": "PRODUCTION"
+      }
+    },
+    "production-ios": {
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_APP_ENV": "PRODUCTION",
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true",
+        "EXPO_USE_PRECOMPILED_MODULES": "0",
+        "EXPO_PUBLIC_CREATE_ENV": "PRODUCTION"
       }
     }
   },
   "submit": {
-    "production": {}
+    "production": {
+      "ios": {
+        "language": "en-US"
+      },
+      "android": {
+        "applicationId": "com.createinc.a0d94811d4bed4c27812aa3eee4f367d1",
+        "track": "internal",
+        "releaseStatus": "draft",
+        "changesNotSentForReview": false
+      }
+    },
+    "promote-to-production": {
+      "ios": {
+        "language": "en-US"
+      },
+      "android": {
+        "applicationId": "com.createinc.a0d94811d4bed4c27812aa3eee4f367d1",
+        "track": "production",
+        "releaseStatus": "completed",
+        "changesNotSentForReview": false
+      }
+    },
+    "internal": {
+      "ios": {
+        "language": "en-US"
+      },
+      "android": {
+        "applicationId": "com.createinc.a0d94811d4bed4c27812aa3eee4f367d1",
+        "track": "internal",
+        "releaseStatus": "draft",
+        "changesNotSentForReview": false
+      }
+    }
   }
 }

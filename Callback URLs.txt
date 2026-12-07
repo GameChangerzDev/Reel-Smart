@@ -1,5 +1,0 @@
-https://login.reel-smart.com/login/callback
-
-com.reelsmart.app/api/auth/auth0-native-callback
-
-https://com.reelsmart.app/api/auth/auth0-native-callback
