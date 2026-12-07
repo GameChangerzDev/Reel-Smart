@@ -66,7 +66,7 @@ module.exports = {
     // the next bundle is accepted and reflects the cleaned-up permission set.
     versionCode: 78,
     adaptiveIcon: {
-      foregroundImage: './assets/images/adaptive-icon.png',
+      foregroundImage: './assets/images/adaptive-icon-foreground.png',
       // Use a solid brand colour so the icon looks great on any launcher shape.
       backgroundColor: '#1E3A5F',
     },
