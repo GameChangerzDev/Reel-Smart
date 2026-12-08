@@ -3,7 +3,7 @@
  *
  * Shipped v2 zustand stores for auth session (persisted to SecureStore) and
  * auth modal open/close state. `useAuth`, `useAuthModal` component, and
- * `AuthWebView` all read from these stores — renaming fields or changing
+ * `MagicCodeModal` all read from these stores — renaming fields or changing
  * shape breaks all three. DO NOT replace with Context, DO NOT merge into a
  * single store.
  */
@@ -66,7 +66,7 @@ export const useAuthStore = create<AuthState>((set) => ({
         secureStoreOptions,
       ).catch(() => {
         // Swallow Keychain write errors — the app remains in-memory authed
-        // for this session and the next launch will re-auth via the WebView.
+        // for this session and the next launch will request another email code.
         // Throwing here would propagate into the unhandled-rejection /
         // TurboModule rethrow path and crash on iOS 26.x.
       });
@@ -76,6 +76,15 @@ export const useAuthStore = create<AuthState>((set) => ({
     set({ auth });
   },
 }));
+
+/**
+ * Persist a newly authenticated native session before exposing it to the app.
+ * This gives the email-code flow a firm boundary before the UI returns Home.
+ */
+export async function persistAuthSession(auth: Auth): Promise<void> {
+  await SecureStore.setItemAsync(authKey, JSON.stringify(auth), secureStoreOptions);
+  useAuthStore.setState({ auth });
+}
 
 interface AuthModalState {
 	isOpen: boolean;

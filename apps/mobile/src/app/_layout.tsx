@@ -11,7 +11,6 @@
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { useAuth } from '@/utils/auth/useAuth';
 import { AuthModal } from '@/utils/auth/useAuthModal';
-import Auth0Modal from '@/components/Auth0Modal';
 import { identifyRevenueCatUser, useInAppPurchase } from '@/utils/iap';
 import { useInAppPurchaseStore } from '@/utils/iap';
 // Import removed: startBackgroundLocationTracking is now only used in Settings
@@ -79,9 +78,9 @@ export default function RootLayout() {
     }
   }, [auth?.user?.id, setIsSubscribed]);
 
-  // Tag RevenueCat subscriber with the Auth0 email for cross-platform entitlement sync.
+  // Tag RevenueCat subscriber with the signed-in email for entitlement sync.
   // This runs when the app launches with a persisted session (already signed in),
-  // complementing the email tagging done inside Auth0Modal after fresh sign-in.
+  // complementing the email tagging done after a fresh email-code sign-in.
   useEffect(() => {
     if (!auth?.user?.email || Platform.OS === 'web') return;
     import('react-native-purchases')
@@ -226,9 +225,8 @@ export default function RootLayout() {
               }}
             />
           </Stack>
-          {/* iOS / Android → Auth0 Universal Login modal
-              Web          → platform's built-in AuthModal (iframe flow) */}
-          {Platform.OS === 'web' ? <AuthModal /> : <Auth0Modal />}
+          {/* Email-code sign-in shares one Better Auth session flow across platforms. */}
+          <AuthModal />
         </GestureHandlerRootView>
       </QueryClientProvider>
     </ErrorBoundary>
