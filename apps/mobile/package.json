@@ -7,7 +7,8 @@
     "check:app-images": "node scripts/check-app-images.js",
     "check:android-config": "node scripts/check-android-config.js",
     "smoke:android-startup": "node scripts/smoke-android-startup.mjs",
-    "eas-build-pre-install": "corepack enable && corepack prepare yarn@4.12.0 --activate && YARN_ENABLE_IMMUTABLE_INSTALLS=false yarn install && node scripts/check-app-images.js && node scripts/check-android-config.js"
+    "eas-build-pre-install": "corepack enable && corepack prepare yarn@4.12.0 --activate && YARN_ENABLE_IMMUTABLE_INSTALLS=false yarn install && node scripts/check-app-images.js && node scripts/check-android-config.js",
+    "test:android-map-smoke": "node --test scripts/smoke-android-startup.test.mjs"
   },
   "dependencies": {
     "@expo-google-fonts/dev": "0.4.7",
