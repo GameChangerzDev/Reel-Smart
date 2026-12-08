@@ -29,9 +29,14 @@ function isEmail(value: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 }
 
-export default function MagicCodeModal() {
-  const { isOpen, mode, close } = useAuthModal();
-  const { auth, setAuth } = useAuthStore();
+export function MagicCodeForm({
+  mode,
+  onClose,
+}: {
+  mode: 'signup' | 'signin';
+  onClose: () => void;
+}) {
+  const { setAuth } = useAuthStore();
   const insets = useSafeAreaInsets();
   const [step, setStep] = useState<Step>('email');
   const [email, setEmail] = useState('');
@@ -90,7 +95,7 @@ export default function MagicCodeModal() {
       } else {
         await persistAuthSession(session);
       }
-      close();
+      onClose();
     } catch (verificationError) {
       setError(
         verificationError instanceof Error
@@ -109,8 +114,6 @@ export default function MagicCodeModal() {
         ? 'Join Reel-Smart'
         : 'Welcome back';
 
-  if (!isOpen || auth) return null;
-
   const content = (
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -128,7 +131,7 @@ export default function MagicCodeModal() {
           keyboardShouldPersistTaps="handled"
         >
           <TouchableOpacity
-            onPress={close}
+            onPress={onClose}
             accessibilityRole="button"
             accessibilityLabel="Close sign-in"
             style={{
@@ -338,14 +341,21 @@ export default function MagicCodeModal() {
       </KeyboardAvoidingView>
   );
 
+  return content;
+}
+
+export default function MagicCodeModal() {
+  const { isOpen, mode, close } = useAuthModal();
+  if (!isOpen) return null;
+
   return (
     <Modal
-      visible
+      visible={isOpen}
       animationType="slide"
       presentationStyle={Platform.OS === 'ios' ? 'pageSheet' : 'fullScreen'}
       onRequestClose={close}
     >
-      {content}
+      <MagicCodeForm mode={mode} onClose={close} />
     </Modal>
   );
 }

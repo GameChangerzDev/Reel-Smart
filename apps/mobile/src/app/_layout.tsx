@@ -142,6 +142,14 @@ export default function RootLayout() {
             }}
           >
             <Stack.Screen name="(tabs)" options={{ headerShown: false, gestureEnabled: false }} />
+            <Stack.Screen
+              name="signin"
+              options={{
+                headerShown: false,
+                animation: 'slide_from_bottom',
+                gestureEnabled: true,
+              }}
+            />
             {/* First-launch onboarding — gesture disabled so users can't swipe back */}
             <Stack.Screen
               name="onboarding"

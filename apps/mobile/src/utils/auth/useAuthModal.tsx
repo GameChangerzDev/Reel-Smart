@@ -7,6 +7,10 @@
  */
 'use client';
 
+import { router } from 'expo-router';
+import { useEffect } from 'react';
+import { Platform } from 'react-native';
+
 import MagicCodeModal from '@/components/MagicCodeModal';
 import { useAuthModal } from './store';
 
@@ -36,7 +40,15 @@ export { useAuthModal } from './store';
  *
  */
 export const AuthModal = () => {
-  const { isOpen } = useAuthModal();
+  const { isOpen, mode, close } = useAuthModal();
+
+  useEffect(() => {
+    if (Platform.OS !== 'android' || !isOpen) return;
+    close();
+    router.push({ pathname: '/signin', params: { mode } } as any);
+  }, [close, isOpen, mode]);
+
+  if (Platform.OS === 'android') return null;
   return isOpen ? <MagicCodeModal /> : null;
 };
 
