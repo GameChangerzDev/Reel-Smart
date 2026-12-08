@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { StackActions, useNavigation } from '@react-navigation/native';
 import {
   View,
   Text,
@@ -200,6 +201,7 @@ function InfoRow({
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const navigation = useNavigation();
   const rootNavigationState = useRootNavigationState();
   const { auth, signOut } = useAuth();
   const [upload, { loading: uploading }] = useUpload();
@@ -694,9 +696,10 @@ export default function ProfileScreen() {
                     console.info('[AuthNavigation] Navigator chain at tap', navigatorChain);
                   }
                   try {
-                    router.push('/signin' as any);
+                    if (__DEV__) console.info('[AuthNavigation] Direct stack push Sign In');
+                    navigation.dispatch(StackActions.push('signin', { mode: 'signin' }));
                   } catch (error) {
-                    console.error('[AuthNavigation] Failed to open Sign In', error);
+                    console.error('[AuthNavigation] Direct stack push failed', error);
                   }
                 }}
                 accessibilityRole="button"
