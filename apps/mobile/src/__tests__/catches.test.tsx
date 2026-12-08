@@ -3,7 +3,9 @@ import { TextInput, TouchableOpacity } from 'react-native';
 
 jest.mock('expo-image-picker', () => ({
   requestMediaLibraryPermissionsAsync: jest.fn(),
+  requestCameraPermissionsAsync: jest.fn(),
   launchImageLibraryAsync: jest.fn(),
+  launchCameraAsync: jest.fn(),
 }));
 jest.mock('react-native', () => jest.requireActual('react-native'));
 jest.mock('expo-router', () => {
@@ -37,6 +39,7 @@ jest.mock('lucide-react-native', () => ({
   Trash2: () => null,
   Pencil: () => null,
   Upload: () => null,
+  Camera: () => null,
   LogIn: () => null,
   UserPlus: () => null,
 }));
@@ -66,7 +69,7 @@ jest.mock('../components/BottomNavBar', () => ({ __esModule: true, default: () =
 jest.mock('../components/RisingBubbles', () => ({ __esModule: true, default: () => null }));
 jest.mock('../components/UpgradeSheet', () => ({ __esModule: true, default: () => null }));
 
-import CatchesScreen from './catches';
+import CatchesScreen from '../app/catches';
 
 const mockAuthFetch: jest.Mock = jest.requireMock('../utils/auth/getSession').authFetch;
 const mockUpload: jest.Mock = jest.requireMock('../utils/useUpload').upload;
@@ -137,9 +140,14 @@ describe('catch editor', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockImagePicker.requestMediaLibraryPermissionsAsync.mockResolvedValue({ status: 'granted' });
+    mockImagePicker.requestCameraPermissionsAsync.mockResolvedValue({ status: 'granted' });
     mockImagePicker.launchImageLibraryAsync.mockResolvedValue({
       canceled: false,
       assets: [{ uri: 'file:///new-trout.jpg', fileName: 'new-trout.jpg', mimeType: 'image/jpeg' }],
+    });
+    mockImagePicker.launchCameraAsync.mockResolvedValue({
+      canceled: false,
+      assets: [{ uri: 'file:///camera-trout.jpg', fileName: 'camera-trout.jpg', mimeType: 'image/jpeg' }],
     });
     mockUpload.mockResolvedValue({ url: 'https://example.com/new-trout.jpg' });
     mockAuthFetch.mockImplementation((_url: string, options?: { method?: string }) => {
@@ -230,6 +238,48 @@ describe('catch editor', () => {
     expect(renderer.root.findByProps({ accessibilityLabel: 'Edit Rainbow Trout' })).toBeTruthy();
   });
 
+  it('keeps the editor and draft when the save request loses its connection', async () => {
+    mockAuthFetch.mockImplementation((_url: string, options?: { method?: string }) => {
+      if (options?.method === 'PATCH') {
+        return Promise.reject(new Error('Network request failed'));
+      }
+      return Promise.resolve(okResponse([catchRecord]));
+    });
+
+    const renderer = await openEditor();
+    act(() => {
+      findInput(renderer, 'Species name').props.onChangeText('Northern Pike');
+      findInput(renderer, 'e.g. 18').props.onChangeText('24');
+      findInput(renderer, 'e.g. 3.5').props.onChangeText('6.25');
+      findInput(renderer, 'Optional').props.onChangeText('Cedar Reservoir');
+      renderer.root
+        .findAllByType(TouchableOpacity)
+        .find(
+          (button: any) =>
+            button.props.accessibilityRole === 'button' &&
+            button.findAll((node: any) => node.props.children === 'Saltwater').length > 0
+        )
+        .props.onPress();
+    });
+    await pressButton(renderer, 'Save Changes');
+
+    expect(renderer.root.findByProps({ children: 'Edit Catch' })).toBeTruthy();
+    expect(findInput(renderer, 'Species name').props.value).toBe('Northern Pike');
+    expect(findInput(renderer, 'e.g. 18').props.value).toBe('24');
+    expect(findInput(renderer, 'e.g. 3.5').props.value).toBe('6.25');
+    expect(findInput(renderer, 'Optional').props.value).toBe('Cedar Reservoir');
+    const saltwaterOption = renderer.root
+      .findAllByType(TouchableOpacity)
+      .find(
+        (button: any) =>
+          button.findAll((node: any) => node.props.children === 'Saltwater').length > 0
+      );
+    expect(saltwaterOption.props.accessibilityState.selected).toBe(true);
+    expect(renderer.root.findByProps({ accessibilityRole: 'alert' }).props.children).toBe(
+      'Could not save changes. Check your connection and try again.'
+    );
+  });
+
   it('keeps the current photo and form when photo upload fails', async () => {
     mockUpload.mockResolvedValue({ error: 'Upload service unavailable.' });
     const renderer = await openEditor();
@@ -296,6 +346,133 @@ describe('catch editor', () => {
     expect(renderer.root.findByProps({ accessibilityLabel: 'Edit Rainbow Trout' })).toBeTruthy();
   });
 
+  it('cleans up a failed replacement upload without removing the catch’s saved photo', async () => {
+    mockUpload.mockResolvedValue({
+      url: 'https://example.com/new-trout.jpg',
+      cleanup: {
+        key: '00000000-0000-4000-8000-000000000001.jpg',
+        storage: 'database',
+        url: 'https://example.com/new-trout.jpg',
+        token: 'signed-owner-token',
+      },
+    });
+    mockAuthFetch.mockImplementation((_url: string, options?: { method?: string }) => {
+      if (options?.method === 'PATCH') {
+        return Promise.resolve(errorResponse('Catch service unavailable.'));
+      }
+      if (options?.method === 'DELETE') {
+        return Promise.resolve(okResponse({ deleted: true }));
+      }
+      return Promise.resolve(okResponse([catchRecord]));
+    });
+
+    const renderer = await openEditor();
+    await act(async () => {
+      await renderer.root
+        .findByProps({ accessibilityLabel: 'Replace catch photo' })
+        .props.onPress();
+    });
+    await pressButton(renderer, 'Save Changes');
+
+    const cleanupCall = mockAuthFetch.mock.calls.find(
+      ([, options]: [string, { method?: string; body?: string }]) =>
+        options?.method === 'DELETE'
+    );
+    expect(cleanupCall[0]).toContain('/api/upload/cleanup');
+    expect(JSON.parse(cleanupCall[1].body)).toEqual({
+      catchId: 42,
+      key: '00000000-0000-4000-8000-000000000001.jpg',
+      storage: 'database',
+      url: 'https://example.com/new-trout.jpg',
+      token: 'signed-owner-token',
+    });
+    expect(
+      renderer.root.findAllByProps({ accessibilityLabel: catchRecord.image_url }).length
+    ).toBeGreaterThan(0);
+    expect(
+      renderer.root.findAllByProps({ children: 'New photo selected. Save changes to apply it.' })
+    ).toHaveLength(0);
+  });
+
+  it('takes a camera photo, uploads it, and saves its URL through the catch update', async () => {
+    const renderer = await openEditor();
+    await act(async () => {
+      await renderer.root
+        .findByProps({ accessibilityLabel: 'Take replacement photo' })
+        .props.onPress();
+    });
+
+    expect(mockImagePicker.requestCameraPermissionsAsync).toHaveBeenCalledTimes(1);
+    expect(mockImagePicker.launchCameraAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ allowsEditing: true, quality: 0.8 })
+    );
+    expect(mockUpload).toHaveBeenCalledWith({
+      reactNativeAsset: {
+        uri: 'file:///camera-trout.jpg',
+        name: 'camera-trout.jpg',
+        mimeType: 'image/jpeg',
+      },
+    });
+    expect(mockAuthFetch).not.toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ method: 'PATCH' })
+    );
+
+    await pressButton(renderer, 'Save Changes');
+    const patchCall = mockAuthFetch.mock.calls.find(
+      ([, options]: [string, { method?: string }]) => options?.method === 'PATCH'
+    );
+    expect(JSON.parse(patchCall[1].body)).toMatchObject({
+      id: 42,
+      image_url: 'https://example.com/new-trout.jpg',
+    });
+  });
+
+  it('does not upload or change the catch when camera permission is denied', async () => {
+    mockImagePicker.requestCameraPermissionsAsync.mockResolvedValue({ status: 'denied' });
+    const renderer = await openEditor();
+    await act(async () => {
+      await renderer.root
+        .findByProps({ accessibilityLabel: 'Take replacement photo' })
+        .props.onPress();
+    });
+
+    expect(mockImagePicker.launchCameraAsync).not.toHaveBeenCalled();
+    expect(mockUpload).not.toHaveBeenCalled();
+    expect(mockAuthFetch).not.toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ method: 'PATCH' })
+    );
+    expect(renderer.root.findByProps({ accessibilityRole: 'alert' }).props.children).toBe(
+      'Allow camera access to take a replacement catch photo.'
+    );
+    expect(
+      renderer.root.findAllByProps({ accessibilityLabel: catchRecord.image_url }).length
+    ).toBeGreaterThan(0);
+  });
+
+  it('leaves the selected catch photo unchanged when camera capture is canceled', async () => {
+    mockImagePicker.launchCameraAsync.mockResolvedValue({ canceled: true, assets: [] });
+    const renderer = await openEditor();
+    await act(async () => {
+      await renderer.root
+        .findByProps({ accessibilityLabel: 'Take replacement photo' })
+        .props.onPress();
+    });
+
+    expect(mockUpload).not.toHaveBeenCalled();
+    expect(mockAuthFetch).not.toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ method: 'PATCH' })
+    );
+    expect(
+      renderer.root.findAllByProps({ accessibilityLabel: catchRecord.image_url }).length
+    ).toBeGreaterThan(0);
+    expect(
+      renderer.root.findAllByProps({ children: 'New photo selected. Save changes to apply it.' })
+    ).toHaveLength(0);
+  });
+
   it('sends the edited values and updates the catch in the log after a successful save', async () => {
     const updatedCatch = {
       ...catchRecord,
@@ -344,5 +521,61 @@ describe('catch editor', () => {
     expect(renderer.root.findAllByProps({ children: 'Edit Catch' })).toHaveLength(0);
     expect(renderer.root.findByProps({ accessibilityLabel: 'Edit Northern Pike' })).toBeTruthy();
     expect(renderer.root.findAllByProps({ children: 'Rainbow Trout' })).toHaveLength(0);
+  });
+
+  it('disables saving during a pending update and completes after it resolves', async () => {
+    const updatedCatch = { ...catchRecord, species: 'Northern Pike' };
+    let resolvePatch!: (response: ReturnType<typeof okResponse>) => void;
+    mockAuthFetch.mockImplementation((_url: string, options?: { method?: string }) => {
+      if (options?.method === 'PATCH') {
+        return new Promise((resolve) => {
+          resolvePatch = resolve;
+        });
+      }
+      return Promise.resolve(okResponse([catchRecord]));
+    });
+
+    const renderer = await openEditor();
+    act(() => findInput(renderer, 'Species name').props.onChangeText('Northern Pike'));
+
+    const initialSaveButton = renderer.root
+      .findAllByType(TouchableOpacity)
+      .find(
+        (button: any) =>
+          button.findAll((node: any) => node.props.children === 'Save Changes').length > 0
+      );
+    let savePromise!: Promise<void>;
+    act(() => {
+      savePromise = initialSaveButton.props.onPress();
+      initialSaveButton.props.onPress();
+    });
+
+    expect(mockAuthFetch).toHaveBeenCalledTimes(2);
+    expect(renderer.root.findByProps({ children: 'Edit Catch' })).toBeTruthy();
+    const pendingSaveButton = renderer.root
+      .findAllByType(TouchableOpacity)
+      .find(
+        (button: any) =>
+          button.props.disabled &&
+          button.findAll((node: any) => node.props.children === 'Cancel').length === 0
+      );
+    expect(pendingSaveButton).toBeTruthy();
+
+    await act(async () => {
+      await pendingSaveButton.props.onPress();
+    });
+    expect(
+      mockAuthFetch.mock.calls.filter(
+        ([, options]: [string, { method?: string }]) => options?.method === 'PATCH'
+      )
+    ).toHaveLength(1);
+
+    await act(async () => {
+      resolvePatch(okResponse(updatedCatch));
+      await savePromise;
+    });
+
+    expect(renderer.root.findAllByProps({ children: 'Edit Catch' })).toHaveLength(0);
+    expect(renderer.root.findByProps({ accessibilityLabel: 'Edit Northern Pike' })).toBeTruthy();
   });
 });
