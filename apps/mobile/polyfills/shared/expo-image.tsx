@@ -81,7 +81,8 @@ const WrappedImage = forwardRef<ExpoImage.Image, ImageProps>(function WrappedIma
       if (Platform.OS === 'web') {
         setFallbackSource({ uri: buildGridPlaceholder(width, height) });
       } else {
-        setFallbackSource(require('../../assets/images/placeholder.svg'));
+        // Keep the native fallback raster so Android's image decoder can load it.
+        setFallbackSource(require('../../assets/images/icon.png'));
       }
     },
     [source, fallbackSource, onError, style]
