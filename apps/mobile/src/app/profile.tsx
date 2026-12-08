@@ -187,7 +187,7 @@ function InfoRow({
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { auth, signIn, signOut } = useAuth();
+  const { auth, signOut } = useAuth();
   const [upload, { loading: uploading }] = useUpload();
   const { isSubscribed } = useInAppPurchase();
   const { setIsSubscribed } = useInAppPurchaseStore();
@@ -657,7 +657,9 @@ export default function ProfileScreen() {
               />
 
               <TouchableOpacity
-                onPress={() => signIn()}
+                onPress={() =>
+                  router.push({ pathname: '/signin', params: { mode: 'signin' } } as any)
+                }
                 style={{
                   flexDirection: 'row',
                   alignItems: 'center',
@@ -679,7 +681,9 @@ export default function ProfileScreen() {
               </TouchableOpacity>
 
               <TouchableOpacity
-                onPress={() => signIn()}
+                onPress={() =>
+                  router.push({ pathname: '/signin', params: { mode: 'signup' } } as any)
+                }
                 style={{
                   flexDirection: 'row',
                   alignItems: 'center',
