@@ -1,8 +1,7 @@
-import { Image } from 'expo-image';
-import * as SecureStore from 'expo-secure-store';
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -15,18 +14,8 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { sendEmailSignInCode, verifyEmailSignInCode } from '@/utils/auth/emailOtp';
-import {
-  persistAuthSession,
-  secureStoreOptions,
-  useAuthModal,
-  useAuthStore,
-} from '@/utils/auth/store';
+import { persistAuthSession, useAuthModal, useAuthStore } from '@/utils/auth/store';
 
-const API_BASE_URL = (process.env.EXPO_PUBLIC_APP_URL ?? '').replace(/\/+$/, '');
-const LOGO_URL = API_BASE_URL
-  ? `${API_BASE_URL}/anything-uploads/c789abd7-4473-4c8d-932f-f572f6c755b8.jpg`
-  : undefined;
-const LAST_EMAIL_KEY = 'reel-smart-last-email';
 const TEAL = '#2DD4BF';
 
 type Step = 'email' | 'code';
@@ -51,24 +40,6 @@ export default function MagicCodeModal() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
-  useEffect(() => {
-    if (!isOpen) {
-      setStep('email');
-      setCode('');
-      setBusy(null);
-      setError('');
-      setNotice('');
-      return;
-    }
-
-    if (Platform.OS === 'web') return;
-    SecureStore.getItemAsync(LAST_EMAIL_KEY, secureStoreOptions)
-      .then((savedEmail) => {
-        if (savedEmail) setEmail(savedEmail);
-      })
-      .catch(() => {});
-  }, [isOpen]);
-
   const requestCode = async (resend = false) => {
     const normalizedEmail = normalizeEmail(email);
     if (!isEmail(normalizedEmail)) {
@@ -84,11 +55,6 @@ export default function MagicCodeModal() {
       setEmail(normalizedEmail);
       setCode('');
       setStep('code');
-      if (Platform.OS !== 'web') {
-        await SecureStore.setItemAsync(LAST_EMAIL_KEY, normalizedEmail, secureStoreOptions).catch(
-          () => {}
-        );
-      }
       if (resend) setNotice('A new code was sent.');
     } catch (requestError) {
       setError(
@@ -147,7 +113,7 @@ export default function MagicCodeModal() {
     <Modal
       visible={isOpen && !auth}
       animationType="slide"
-      presentationStyle="pageSheet"
+      presentationStyle={Platform.OS === 'ios' ? 'pageSheet' : 'fullScreen'}
       onRequestClose={close}
     >
       <KeyboardAvoidingView
@@ -185,10 +151,10 @@ export default function MagicCodeModal() {
             <Text style={{ color: '#fff', fontSize: 23, lineHeight: 25 }}>×</Text>
           </TouchableOpacity>
 
-          {LOGO_URL ? (
+          {Platform.OS !== 'web' ? (
             <Image
-              source={{ uri: LOGO_URL }}
-              contentFit="contain"
+              source={require('../../assets/images/icon.png')}
+              resizeMode="contain"
               style={{ width: 76, height: 76, marginBottom: 22 }}
             />
           ) : (
