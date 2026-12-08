@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { StackActions } from '@react-navigation/native';
 import {
+  BackHandler,
   View,
   Text,
   ScrollView,
@@ -15,12 +15,7 @@ import {
 } from 'react-native';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import {
-  useNavigationContainerRef,
-  useRouter,
-  useFocusEffect,
-  useRootNavigationState,
-} from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import {
   Edit3,
   Check,
@@ -54,25 +49,13 @@ import { useInAppPurchaseStore } from '@/utils/iap/store';
 import { fetchSubscriptionStatus } from '@/utils/iap/useInAppPurchase';
 import { ACHIEVEMENTS, getAchievementProgress } from '@/data/achievements';
 import StripeUpgradeWebView from '@/components/StripeUpgradeWebView';
+import { MagicCodeForm } from '@/components/MagicCodeModal';
 
 const UNDERWATER_BG = `${process.env.EXPO_PUBLIC_APP_URL}/anything-uploads/67fc405a-0bd4-4a2a-b166-9ea82c079619.jpg`;
 const PRO_BADGE_URL =
   `${process.env.EXPO_PUBLIC_APP_URL}/anything-uploads/259f7140-6eba-462a-ac06-4668a8cd8a95.png`;
 const FB_PAGE_URL = 'https://www.facebook.com/profile.php?id=61593363863160';
 const REEL_SMART_SHARE_URL = 'https://reelsmart.app';
-
-type NavigationRouteSnapshot = {
-  name?: string;
-  state?: NavigationStateSnapshot;
-};
-
-type NavigationStateSnapshot = {
-  key?: string;
-  type?: string;
-  index?: number;
-  routeNames?: string[];
-  routes?: NavigationRouteSnapshot[];
-};
 
 
 const tealLight = '#2DD4BF';
@@ -207,8 +190,6 @@ function InfoRow({
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const navigationRef = useNavigationContainerRef();
-  const rootNavigationState = useRootNavigationState();
   const { auth, signOut } = useAuth();
   const [upload, { loading: uploading }] = useUpload();
   const { isSubscribed } = useInAppPurchase();
@@ -219,6 +200,22 @@ export default function ProfileScreen() {
   const [profileLoading, setProfileLoading] = useState(false);
   const [catches, setCatches] = useState<any[]>([]);
   const [showManageSubscription, setShowManageSubscription] = useState(false);
+  const [showSignInScreen, setShowSignInScreen] = useState(false);
+
+  useEffect(() => {
+    if (!showSignInScreen) return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      setShowSignInScreen(false);
+      return true;
+    });
+    return () => subscription.remove();
+  }, [showSignInScreen]);
+
+  useEffect(() => {
+    if (showSignInScreen && __DEV__) {
+      console.info('[AuthNavigation] Inline Sign In screen shown');
+    }
+  }, [showSignInScreen]);
 
   const [profile, setProfile] = useState<AnglerProfile>({
     display_name: '',
@@ -568,6 +565,10 @@ export default function ProfileScreen() {
 
   const currentAvatar = editing ? draft.avatar_url : avatarUrl;
 
+  if (showSignInScreen) {
+    return <MagicCodeForm mode="signin" onClose={() => setShowSignInScreen(false)} />;
+  }
+
   // ─────────────────────────────────────────────────────────────────────────────
   // NOT AUTHENTICATED — full-screen sign-in hero
   // ─────────────────────────────────────────────────────────────────────────────
@@ -681,50 +682,7 @@ export default function ProfileScreen() {
               <TouchableOpacity
                 onPress={() => {
                   if (__DEV__) console.info('[AuthNavigation] Profile Sign In pressed');
-                  if (__DEV__) {
-                    const navigatorChain: Array<{
-                      type?: string;
-                      active?: string;
-                      registered?: string[];
-                    }> = [];
-                    let state: NavigationStateSnapshot | undefined =
-                      rootNavigationState as NavigationStateSnapshot;
-                    while (state) {
-                      const activeRoute: NavigationRouteSnapshot | undefined =
-                        typeof state.index === 'number' ? state.routes?.[state.index] : undefined;
-                      navigatorChain.push({
-                        type: state.type,
-                        active: activeRoute?.name,
-                        registered: state.routeNames,
-                      });
-                      state = activeRoute?.state;
-                    }
-                    console.info('[AuthNavigation] Navigator chain at tap', navigatorChain);
-                  }
-                  try {
-                    if (__DEV__) console.info('[AuthNavigation] Direct stack push Sign In');
-                    let state: NavigationStateSnapshot | undefined =
-                      rootNavigationState as NavigationStateSnapshot;
-                    let signInStack: NavigationStateSnapshot | undefined;
-                    while (state) {
-                      if (state.routeNames?.includes('signin')) {
-                        signInStack = state;
-                        break;
-                      }
-                      const activeRoute: NavigationRouteSnapshot | undefined =
-                        typeof state.index === 'number' ? state.routes?.[state.index] : undefined;
-                      state = activeRoute?.state;
-                    }
-                    if (!navigationRef.current || !signInStack?.key) {
-                      throw new Error('The active Sign In stack is not available');
-                    }
-                    navigationRef.current.dispatch({
-                      ...StackActions.push('signin', { mode: 'signin' }),
-                      target: signInStack.key,
-                    });
-                  } catch (error) {
-                    console.error('[AuthNavigation] Direct stack push failed', error);
-                  }
+                  setShowSignInScreen(true);
                 }}
                 accessibilityRole="button"
                 accessibilityLabel="Sign In"
