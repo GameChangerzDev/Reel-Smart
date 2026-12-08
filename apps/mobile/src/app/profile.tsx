@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { StackActions, useNavigation } from '@react-navigation/native';
+import { StackActions } from '@react-navigation/native';
 import {
   View,
   Text,
@@ -15,7 +15,12 @@ import {
 } from 'react-native';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter, useFocusEffect, useRootNavigationState } from 'expo-router';
+import {
+  useNavigationContainerRef,
+  useRouter,
+  useFocusEffect,
+  useRootNavigationState,
+} from 'expo-router';
 import {
   Edit3,
   Check,
@@ -62,6 +67,7 @@ type NavigationRouteSnapshot = {
 };
 
 type NavigationStateSnapshot = {
+  key?: string;
   type?: string;
   index?: number;
   routeNames?: string[];
@@ -201,7 +207,7 @@ function InfoRow({
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const navigation = useNavigation();
+  const navigationRef = useNavigationContainerRef();
   const rootNavigationState = useRootNavigationState();
   const { auth, signOut } = useAuth();
   const [upload, { loading: uploading }] = useUpload();
@@ -697,7 +703,25 @@ export default function ProfileScreen() {
                   }
                   try {
                     if (__DEV__) console.info('[AuthNavigation] Direct stack push Sign In');
-                    navigation.dispatch(StackActions.push('signin', { mode: 'signin' }));
+                    let state: NavigationStateSnapshot | undefined =
+                      rootNavigationState as NavigationStateSnapshot;
+                    let signInStack: NavigationStateSnapshot | undefined;
+                    while (state) {
+                      if (state.routeNames?.includes('signin')) {
+                        signInStack = state;
+                        break;
+                      }
+                      const activeRoute: NavigationRouteSnapshot | undefined =
+                        typeof state.index === 'number' ? state.routes?.[state.index] : undefined;
+                      state = activeRoute?.state;
+                    }
+                    if (!navigationRef.current || !signInStack?.key) {
+                      throw new Error('The active Sign In stack is not available');
+                    }
+                    navigationRef.current.dispatch({
+                      ...StackActions.push('signin', { mode: 'signin' }),
+                      target: signInStack.key,
+                    });
                   } catch (error) {
                     console.error('[AuthNavigation] Direct stack push failed', error);
                   }
