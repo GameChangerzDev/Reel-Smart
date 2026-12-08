@@ -1,11 +1,13 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  BackHandler,
   Image,
   KeyboardAvoidingView,
   Modal,
   Platform,
   ScrollView,
+  StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
@@ -39,6 +41,15 @@ export default function MagicCodeModal() {
   const [busy, setBusy] = useState<BusyAction>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+
+  useEffect(() => {
+    if (Platform.OS !== 'android' || !isOpen) return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      close();
+      return true;
+    });
+    return () => subscription.remove();
+  }, [close, isOpen]);
 
   const requestCode = async (resend = false) => {
     const normalizedEmail = normalizeEmail(email);
@@ -109,13 +120,9 @@ export default function MagicCodeModal() {
         ? 'Join Reel-Smart'
         : 'Welcome back';
 
-  return (
-    <Modal
-      visible={isOpen && !auth}
-      animationType="slide"
-      presentationStyle={Platform.OS === 'ios' ? 'pageSheet' : 'fullScreen'}
-      onRequestClose={close}
-    >
+  if (!isOpen || auth) return null;
+
+  const content = (
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={{ flex: 1, backgroundColor: '#040B1C' }}
@@ -340,6 +347,24 @@ export default function MagicCodeModal() {
           </Text>
         </ScrollView>
       </KeyboardAvoidingView>
+  );
+
+  if (Platform.OS === 'android') {
+    return (
+      <View
+        style={[
+          StyleSheet.absoluteFillObject,
+          { zIndex: 1000, elevation: 1000, backgroundColor: '#040B1C' },
+        ]}
+      >
+        {content}
+      </View>
+    );
+  }
+
+  return (
+    <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={close}>
+      {content}
     </Modal>
   );
 }
