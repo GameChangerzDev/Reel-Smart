@@ -6,8 +6,15 @@ jest.mock('expo-secure-store', () => ({
   getItemAsync: jest.fn().mockResolvedValue(null),
   setItemAsync: jest.fn().mockResolvedValue(undefined),
 }));
+jest.mock('@/components/MagicCodeModal', () => {
+  return {
+    __esModule: true,
+    default: () => 'Sign-in content',
+  };
+});
 
 import { useAuth } from './useAuth';
+import { AuthModal } from './useAuthModal';
 import { useAuthModal } from './store';
 
 const TestRenderer = require('react-test-renderer');
@@ -39,6 +46,30 @@ describe('useAuth modal actions', () => {
     expect(useAuthModal.getState().isOpen).toBe(true);
     expect(useAuthModal.getState().mode).toBe('signin');
     expect(renderCount).toBe(initialRenderCount);
+    act(() => renderer!.unmount());
+  });
+
+  it('renders the auth entry point after a screen requests sign-in', () => {
+    let signIn: (() => void) | undefined;
+
+    function ScreenButton() {
+      signIn = useAuth().signIn;
+      return null;
+    }
+
+    let renderer: any;
+    act(() => {
+      renderer = create(
+        <>
+          <ScreenButton />
+          <AuthModal />
+        </>
+      );
+    });
+
+    expect(renderer.toJSON()).toBeNull();
+    act(() => signIn?.());
+    expect(renderer.toJSON()).toBe('Sign-in content');
     act(() => renderer!.unmount());
   });
 });
