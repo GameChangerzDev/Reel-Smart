@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter, useFocusEffect } from 'expo-router';
+import { useRouter, useFocusEffect, useRootNavigationState } from 'expo-router';
 import {
   Edit3,
   Check,
@@ -187,6 +187,7 @@ function InfoRow({
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const rootNavigationState = useRootNavigationState();
   const { auth, signOut } = useAuth();
   const [upload, { loading: uploading }] = useUpload();
   const { isSubscribed } = useInAppPurchase();
@@ -659,6 +660,12 @@ export default function ProfileScreen() {
               <TouchableOpacity
                 onPress={() => {
                   if (__DEV__) console.info('[AuthNavigation] Profile Sign In pressed');
+                  if (__DEV__) {
+                    console.info('[AuthNavigation] Root routes at tap', {
+                      active: rootNavigationState.routes[rootNavigationState.index]?.name,
+                      registered: rootNavigationState.routeNames,
+                    });
+                  }
                   try {
                     router.push('/signin' as any);
                   } catch (error) {
