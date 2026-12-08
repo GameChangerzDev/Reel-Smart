@@ -659,7 +659,11 @@ export default function ProfileScreen() {
               <TouchableOpacity
                 onPress={() => {
                   if (__DEV__) console.info('[AuthNavigation] Profile Sign In pressed');
-                  router.push({ pathname: '/signin', params: { mode: 'signin' } } as any);
+                  try {
+                    router.push('/signin' as any);
+                  } catch (error) {
+                    console.error('[AuthNavigation] Failed to open Sign In', error);
+                  }
                 }}
                 accessibilityRole="button"
                 accessibilityLabel="Sign In"
