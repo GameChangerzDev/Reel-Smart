@@ -55,6 +55,19 @@ const PRO_BADGE_URL =
 const FB_PAGE_URL = 'https://www.facebook.com/profile.php?id=61593363863160';
 const REEL_SMART_SHARE_URL = 'https://reelsmart.app';
 
+type NavigationRouteSnapshot = {
+  name?: string;
+  state?: NavigationStateSnapshot;
+};
+
+type NavigationStateSnapshot = {
+  type?: string;
+  index?: number;
+  routeNames?: string[];
+  routes?: NavigationRouteSnapshot[];
+};
+
+
 const tealLight = '#2DD4BF';
 const teal = '#0D9488';
 const cardBg = 'rgba(8, 20, 45, 0.68)';
@@ -661,10 +674,24 @@ export default function ProfileScreen() {
                 onPress={() => {
                   if (__DEV__) console.info('[AuthNavigation] Profile Sign In pressed');
                   if (__DEV__) {
-                    console.info('[AuthNavigation] Root routes at tap', {
-                      active: rootNavigationState.routes[rootNavigationState.index]?.name,
-                      registered: rootNavigationState.routeNames,
-                    });
+                    const navigatorChain: Array<{
+                      type?: string;
+                      active?: string;
+                      registered?: string[];
+                    }> = [];
+                    let state: NavigationStateSnapshot | undefined =
+                      rootNavigationState as NavigationStateSnapshot;
+                    while (state) {
+                      const activeRoute: NavigationRouteSnapshot | undefined =
+                        typeof state.index === 'number' ? state.routes?.[state.index] : undefined;
+                      navigatorChain.push({
+                        type: state.type,
+                        active: activeRoute?.name,
+                        registered: state.routeNames,
+                      });
+                      state = activeRoute?.state;
+                    }
+                    console.info('[AuthNavigation] Navigator chain at tap', navigatorChain);
                   }
                   try {
                     router.push('/signin' as any);
