@@ -31,7 +31,6 @@ interface UseAuthReturn {
  */
 export const useAuth = (): UseAuthReturn => {
   const { isReady, auth, setAuth } = useAuthStore();
-  const { isOpen: _isOpen, close, open } = useAuthModal();
 
   const initiate = useCallback(() => {
     // The auth state machine must always reach a terminal state. SecureStore
@@ -56,16 +55,16 @@ export const useAuth = (): UseAuthReturn => {
   }, []);
 
   const signIn = useCallback(() => {
-    open({ mode: 'signin' });
-  }, [open]);
+    useAuthModal.getState().open({ mode: 'signin' });
+  }, []);
   const signUp = useCallback(() => {
-    open({ mode: 'signup' });
-  }, [open]);
+    useAuthModal.getState().open({ mode: 'signup' });
+  }, []);
 
   const signOut = useCallback(() => {
     setAuth(null);
-    close();
-  }, [close, setAuth]);
+    useAuthModal.getState().close();
+  }, [setAuth]);
 
   return {
     isReady,
@@ -85,15 +84,14 @@ interface UseRequireAuthOptions {
 
 export const useRequireAuth = (options?: UseRequireAuthOptions): UseAuthReturn => {
   const authReturn = useAuth();
-  const { open } = useAuthModal();
 
   useEffect(() => {
     if (!authReturn.isAuthenticated && authReturn.isReady) {
       // Default to 'signin' — a user hitting a protected page almost always
       // needs to sign in, not sign up. Callers can pass mode:'signup' explicitly.
-      open({ mode: options?.mode ?? 'signin' });
+      useAuthModal.getState().open({ mode: options?.mode ?? 'signin' });
     }
-  }, [authReturn.isAuthenticated, open, options?.mode, authReturn.isReady]);
+  }, [authReturn.isAuthenticated, options?.mode, authReturn.isReady]);
 
   return authReturn;
 };
