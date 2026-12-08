@@ -1218,6 +1218,7 @@ export default function Onboarding() {
       </View>
 
       {/* Slides */}
+      {/* Each slide contains an animated feature mockup; keep the initial render window small. */}
       <FlatList
         ref={flatListRef}
         data={SLIDES}
@@ -1231,6 +1232,10 @@ export default function Onboarding() {
         onScroll={Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], {
           useNativeDriver: false,
         })}
+        initialNumToRender={1}
+        maxToRenderPerBatch={1}
+        updateCellsBatchingPeriod={50}
+        windowSize={3}
         style={{ flex: 1 }}
         contentContainerStyle={{
           alignItems: 'center',

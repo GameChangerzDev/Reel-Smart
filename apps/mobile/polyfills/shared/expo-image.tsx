@@ -1,5 +1,7 @@
-import type { ImageProps } from 'expo-image';
-import * as ExpoImage from 'expo-image';
+// Use the package entry subpath so Metro's "expo-image" wrapper alias does not
+// resolve these imports back to this file and create a self-referential Image.
+import type { ImageProps } from 'expo-image/src';
+import * as ExpoImage from 'expo-image/src';
 import { Buffer } from 'buffer';
 import React, { forwardRef, useState, useEffect, useCallback, useRef } from 'react';
 import { Platform } from 'react-native';
@@ -94,6 +96,6 @@ const WrappedImage = forwardRef<ExpoImage.Image, ImageProps>(function WrappedIma
 Object.assign(WrappedImage, ExpoImage);
 
 /* re‑export everything that expo-image provides */
-export * from 'expo-image';
+export * from 'expo-image/src';
 export const Image = WrappedImage;
 export default Image;
