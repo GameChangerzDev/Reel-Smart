@@ -16,6 +16,7 @@ export const RETRY_DELAY_MS = 2000;
  */
 const MAX_OFFERING_RETRIES = 8;
 const OFFERING_RETRY_INTERVAL_MS = 3_000;
+export const OFFERINGS_LOAD_TIMEOUT_MS = 22_000;
 
 /**
  * TESTING OVERRIDE
@@ -41,12 +42,12 @@ let _isConfigured = false;
 let _isLoadingOfferings = false;
 /** True once offerings have been successfully fetched at least once. */
 let _offeringsLoaded = false;
-// True while Purchases.logIn() is switching customers. During a customer switch
-// RevenueCat fires the listener with the OLD (anonymous) customer's info first,
-// which has no entitlements — causing a false isSubscribed=false flash. We
-// suppress listener updates during this window and let logIn()'s return value
-// set the authoritative state instead.
+// True while RevenueCat changes customers. Its listener can report the previous
+// customer's info during logIn/logOut, so ignore listener updates during the
+// transition and let the operation's customer info set the authoritative state.
 let _isIdentifying = false;
+let _customerIdentityVersion = 0;
+let _customerIdentityQueue: Promise<unknown> = Promise.resolve();
 
 // ── Abort token — incremented by forceReloadOfferings to cancel any in-flight ─
 // loadOfferings loop. Each loop captures the token at entry and checks it on
@@ -94,8 +95,43 @@ export function _resetForTesting() {
   _isLoadingOfferings = false;
   _offeringsLoaded = false;
   _isIdentifying = false;
+  _customerIdentityVersion = 0;
+  _customerIdentityQueue = Promise.resolve();
   _loadingAbortToken = 0;
   _offeringsCallbacks = [];
+}
+
+function queueCustomerIdentityOperation<T>(operation: () => Promise<T>): Promise<T> {
+  const queuedOperation = _customerIdentityQueue.then(operation, operation);
+  _customerIdentityQueue = queuedOperation.then(
+    () => undefined,
+    () => undefined
+  );
+  return queuedOperation;
+}
+
+function beginCustomerIdentityChange(): number {
+  _isIdentifying = true;
+  _customerIdentityVersion += 1;
+  return _customerIdentityVersion;
+}
+
+function finishCustomerIdentityChange(version: number): void {
+  setTimeout(() => {
+    if (version === _customerIdentityVersion) {
+      _isIdentifying = false;
+    }
+  }, 500);
+}
+
+function setSubscriptionForCurrentCustomer(
+  version: number,
+  setIsSubscribed: (value: boolean) => void,
+  value: boolean
+): boolean {
+  if (version !== _customerIdentityVersion) return false;
+  setIsSubscribed(value);
+  return true;
 }
 
 export const getRevenueCatAPIKey = (): string | undefined => {
@@ -168,12 +204,14 @@ export async function loadOfferings(setOfferings: (o: any) => void): Promise<boo
       console.info(
         '[IAP] loadOfferings: cancelled by token change (forceReloadOfferings was called)'
       );
-      _isLoadingOfferings = false;
       return false;
     }
 
     try {
       const result = await Purchases.getOfferings();
+      if (myToken !== _loadingAbortToken) {
+        return false;
+      }
 
       let offering = result?.current;
       if (!offering) {
@@ -184,8 +222,12 @@ export async function loadOfferings(setOfferings: (o: any) => void): Promise<boo
         }
       }
 
-      if (offering) {
-        setOfferings(result);
+      const normalizedOfferings = offering
+        ? (result?.current ? result : { ...(result ?? {}), current: offering })
+        : result;
+
+      if (getSubscriptionsFromOfferings(normalizedOfferings).length > 0) {
+        setOfferings(normalizedOfferings);
         _offeringsLoaded = true;
         _isLoadingOfferings = false;
         console.info(`[IAP] Offerings loaded on attempt ${attempt + 1}`);
@@ -193,7 +235,9 @@ export async function loadOfferings(setOfferings: (o: any) => void): Promise<boo
         return true;
       }
 
-      console.warn(`[IAP] Offerings empty (attempt ${attempt + 1}/${MAX_OFFERING_RETRIES})`);
+      console.warn(
+        `[IAP] No subscription plans available (attempt ${attempt + 1}/${MAX_OFFERING_RETRIES})`
+      );
     } catch (error) {
       lastError = error;
       const errorCode = (error as any)?.code;
@@ -206,7 +250,7 @@ export async function loadOfferings(setOfferings: (o: any) => void): Promise<boo
 
       // ── Fast-fail on fatal errors — no point retrying these ──────────────
       if (errorCode !== undefined && FATAL_RC_ERROR_CODES.has(Number(errorCode))) {
-        console.error(
+        console.warn(
           `[IAP] Fatal RevenueCat error code ${errorCode} — aborting retry loop immediately. ` +
             'Check: correct API key, Google Play Services installed, device billing enabled.'
         );
@@ -215,21 +259,29 @@ export async function loadOfferings(setOfferings: (o: any) => void): Promise<boo
       }
     }
 
+    if (myToken !== _loadingAbortToken) {
+      return false;
+    }
+
     if (attempt < MAX_OFFERING_RETRIES - 1) {
       const delay = RETRY_INTERVALS[attempt] ?? OFFERING_RETRY_INTERVAL_MS;
       await new Promise((resolve) => setTimeout(resolve, delay));
     }
   }
 
+  if (myToken !== _loadingAbortToken) {
+    return false;
+  }
+
   _isLoadingOfferings = false;
 
   if (fatalError) {
-    console.error(
+    console.warn(
       '[IAP] Offerings load aborted due to fatal billing error. Last error:',
       lastError
     );
   } else {
-    console.error('[IAP] All offering retries exhausted. Last error:', lastError);
+    console.warn('[IAP] All offering retries exhausted. Last error:', lastError);
   }
 
   _notifyOfferingsCallbacks(false);
@@ -247,7 +299,7 @@ export async function forceReloadOfferings(setOfferings: (o: any) => void): Prom
   // ── Cancel any in-flight loop BEFORE resetting flags ─────────────────────
   // This ensures the old loop sees the token change and exits before the new
   // one starts, preventing two parallel loops from racing.
-  _loadingAbortToken++;
+  const myToken = ++_loadingAbortToken;
   console.info(`[IAP] forceReloadOfferings: abort token → ${_loadingAbortToken}`);
 
   _offeringsLoaded = false;
@@ -257,16 +309,48 @@ export async function forceReloadOfferings(setOfferings: (o: any) => void): Prom
   // Small yield so any in-progress loop iteration can observe the token change
   await new Promise((resolve) => setTimeout(resolve, 50));
 
-  return loadOfferings(setOfferings);
+  if (myToken !== _loadingAbortToken) {
+    return false;
+  }
+
+  let didTimeout = false;
+  let timeoutId: ReturnType<typeof setTimeout> | undefined;
+  const timeoutResult = new Promise<boolean>((resolve) => {
+    timeoutId = setTimeout(() => {
+      didTimeout = true;
+      resolve(false);
+    }, OFFERINGS_LOAD_TIMEOUT_MS);
+  });
+
+  const loaded = await Promise.race([loadOfferings(setOfferings), timeoutResult]);
+  if (timeoutId) clearTimeout(timeoutId);
+
+  if (myToken !== _loadingAbortToken) {
+    return false;
+  }
+
+  if (didTimeout) {
+    // Ignore any late result from a hung store request so a later retry can
+    // safely take over and the UI can leave its loading state.
+    _loadingAbortToken++;
+    _isLoadingOfferings = false;
+    _offeringsLoaded = false;
+    _notifyOfferingsCallbacks(false);
+  }
+
+  return loaded;
 }
 
-export async function fetchSubscriptionStatus(setIsSubscribed: (v: boolean) => void) {
+export async function fetchSubscriptionStatus(
+  setIsSubscribed: (v: boolean) => void
+): Promise<boolean | undefined> {
   // Don't let a server call override the test unlock
   if (UNLOCK_FOR_TESTING) {
     setIsSubscribed(true);
-    return;
+    return true;
   }
 
+  const identityVersion = _customerIdentityVersion;
   const BASE = (process.env.EXPO_PUBLIC_APP_URL ?? '').replace(/\/+$/, '');
   const jwt = useAuthStore.getState().auth?.jwt;
   const hdrs: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -278,8 +362,10 @@ export async function fetchSubscriptionStatus(setIsSubscribed: (v: boolean) => v
     if (res.ok) {
       const data = (await res.json()) as { hasAccess?: boolean };
       if (typeof data.hasAccess === 'boolean') {
-        setIsSubscribed(data.hasAccess);
-        return;
+        if (!setSubscriptionForCurrentCustomer(identityVersion, setIsSubscribed, data.hasAccess)) {
+          return undefined;
+        }
+        return data.hasAccess;
       }
     }
   } catch (e) {
@@ -293,11 +379,18 @@ export async function fetchSubscriptionStatus(setIsSubscribed: (v: boolean) => v
       headers: hdrs,
     });
     if (!response.ok) throw new Error('Failed to check subscription status');
-    const data = await response.json();
-    setIsSubscribed(data.hasAccess);
+    const data = (await response.json()) as { hasAccess?: boolean };
+    if (typeof data.hasAccess !== 'boolean') {
+      throw new Error('Subscription status response was incomplete');
+    }
+    if (!setSubscriptionForCurrentCustomer(identityVersion, setIsSubscribed, data.hasAccess)) {
+      return undefined;
+    }
+    return data.hasAccess;
   } catch (error) {
     console.warn('[IAP] fetchSubscriptionStatus: non-fatal error (state preserved):', error);
   }
+  return undefined;
 }
 
 /**
@@ -331,6 +424,29 @@ export async function syncSubscriptionToServer(
   }
 }
 
+export async function resetRevenueCatCustomer(): Promise<void> {
+  const version = beginCustomerIdentityChange();
+  const { setIsSubscribed } = useInAppPurchaseStore.getState();
+
+  // Zustand persist writes this value to AsyncStorage, so Premium cannot
+  // survive sign-out even if RevenueCat is unavailable.
+  setIsSubscribed(false);
+
+  await queueCustomerIdentityOperation(async () => {
+    try {
+      // A native SDK instance can outlive a JS reload, so attempt logout even
+      // when this module's configure flag is false. Failure must not block auth.
+      await Purchases.logOut();
+    } catch (error) {
+      console.warn('[IAP] RevenueCat logOut failed after sign-out:', error);
+    } finally {
+      if (version === _customerIdentityVersion) {
+        setIsSubscribed(false);
+      }
+    }
+  }).finally(() => finishCustomerIdentityChange(version));
+}
+
 export async function identifyRevenueCatUser(
   userId: string,
   setIsSubscribed: (v: boolean) => void
@@ -338,46 +454,56 @@ export async function identifyRevenueCatUser(
   // Don't let RevenueCat override the test unlock with hasActive=false.
   if (UNLOCK_FOR_TESTING) return true;
 
-  // ── Guard: wait for SDK to be configured ──────────────────────────────────
-  // Auth can resolve from SecureStore before initiatePurchases() has finished
-  // calling Purchases.configure(). Calling Purchases.logIn() on an unconfigured
-  // SDK throws "Purchases not configured" which on Android can permanently break
-  // the Play Billing connection for the session.
-  if (!_isConfigured) {
-    console.info('[IAP] identifyRevenueCatUser: waiting for SDK configuration…');
-    const MAX_WAIT_MS = 10_000;
-    const POLL_INTERVAL_MS = 250;
-    let waited = 0;
-    while (!_isConfigured && waited < MAX_WAIT_MS) {
-      await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
-      waited += POLL_INTERVAL_MS;
-    }
-    if (!_isConfigured) {
-      console.warn('[IAP] identifyRevenueCatUser: SDK not configured after 10 s — skipping logIn');
-      return false;
-    }
-    console.info(`[IAP] identifyRevenueCatUser: SDK configured after ${waited} ms`);
-  }
-  // ─────────────────────────────────────────────────────────────────────────────
+  const version = beginCustomerIdentityChange();
+  // A persisted entitlement belongs to the previous RevenueCat customer until
+  // this account's own customer info confirms access.
+  setIsSubscribed(false);
 
-  console.info(`[IAP] Identifying user with RevenueCat: ${userId.slice(0, 8)}…`);
-  _isIdentifying = true;
   try {
-    const { customerInfo } = await Purchases.logIn(userId);
-    const activeKeys = Object.keys(customerInfo.entitlements.active);
-    const hasActive = activeKeys.length > 0;
-    console.info(
-      `[IAP] logIn complete — entitlements: ${hasActive ? activeKeys.join(', ') : 'none'}`
-    );
-    setIsSubscribed(hasActive);
-    return hasActive;
+    return await queueCustomerIdentityOperation(async () => {
+      // Auth can resolve from SecureStore before Purchases.configure() finishes.
+      // Poll as before, but let sign-out or a newer account cancel this wait.
+      if (!_isConfigured) {
+        console.info('[IAP] identifyRevenueCatUser: waiting for SDK configuration…');
+        const MAX_WAIT_MS = 10_000;
+        const POLL_INTERVAL_MS = 250;
+        let waited = 0;
+        while (!_isConfigured && waited < MAX_WAIT_MS) {
+          if (version !== _customerIdentityVersion) return false;
+          await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
+          waited += POLL_INTERVAL_MS;
+        }
+        if (!_isConfigured) {
+          console.warn(
+            '[IAP] identifyRevenueCatUser: SDK not configured after 10 s — skipping logIn'
+          );
+          return false;
+        }
+        console.info(`[IAP] identifyRevenueCatUser: SDK configured after ${waited} ms`);
+      }
+
+      if (version !== _customerIdentityVersion) return false;
+
+      console.info(`[IAP] Identifying user with RevenueCat: ${userId.slice(0, 8)}…`);
+      const { customerInfo } = await Purchases.logIn(userId);
+      if (version !== _customerIdentityVersion) return false;
+
+      const activeKeys = Object.keys(customerInfo.entitlements.active);
+      const hasActive = activeKeys.length > 0;
+      console.info(
+        `[IAP] logIn complete — entitlements: ${hasActive ? activeKeys.join(', ') : 'none'}`
+      );
+      setIsSubscribed(hasActive);
+      return hasActive;
+    });
   } catch (error) {
     console.warn('[IAP] RevenueCat: failed to identify user:', error);
+    if (version === _customerIdentityVersion) {
+      setIsSubscribed(false);
+    }
     return false;
   } finally {
-    setTimeout(() => {
-      _isIdentifying = false;
-    }, 500);
+    finishCustomerIdentityChange(version);
   }
 }
 
@@ -390,6 +516,7 @@ export async function initiatePurchases({
   setOfferings: (o: any) => void;
   setIsSubscribed: (v: boolean) => void;
 }) {
+  const identityVersion = _customerIdentityVersion;
   // Module-level guard — prevents double-configure if multiple components
   // or hot-reloads call initiate() concurrently.
   if (_isConfigured) {
@@ -452,7 +579,7 @@ export async function initiatePurchases({
             `[IAP] Initial entitlements: ${activeKeys.length ? activeKeys.join(', ') : 'none'}`
           );
           const hasActive = activeKeys.length > 0;
-          if (hasActive) {
+          if (hasActive && identityVersion === _customerIdentityVersion) {
             setIsSubscribed(true);
           }
         } catch (e) {
@@ -486,16 +613,13 @@ export async function initiatePurchases({
 }
 
 export function getAvailablePackagesFromOfferings(offerings: any) {
-  const offering = offerings?.current;
-  if (!offering) {
-    return [];
-  }
-  return offering.availablePackages;
+  const packages = offerings?.current?.availablePackages;
+  return Array.isArray(packages) ? packages : [];
 }
 
 export function getSubscriptionsFromOfferings(offerings: any) {
   return getAvailablePackagesFromOfferings(offerings).filter(
-    (pkg: any) => pkg.product.productCategory === PRODUCT_CATEGORY.SUBSCRIPTION
+    (pkg: any) => pkg?.product?.productCategory === PRODUCT_CATEGORY.SUBSCRIPTION
   );
 }
 
@@ -505,9 +629,21 @@ export async function executePurchase({
 }: {
   pkg: any;
   setIsSubscribed: (v: boolean) => void;
-}) {
+}): Promise<{
+  success: boolean;
+  cancelled?: boolean;
+  pending?: boolean;
+  customerInfo?: any;
+}> {
+  const identityVersion = _customerIdentityVersion;
+  const setForCurrentCustomer = (value: boolean) =>
+    setSubscriptionForCurrentCustomer(identityVersion, setIsSubscribed, value);
+
   try {
     const { customerInfo } = await Purchases.purchasePackage(pkg);
+    if (identityVersion !== _customerIdentityVersion) {
+      return { success: false, cancelled: false };
+    }
     let hasActive = Object.keys(customerInfo?.entitlements?.active ?? {}).length > 0;
 
     // RevenueCat can take a moment to process the receipt on TestFlight / App Store Sandbox.
@@ -517,6 +653,9 @@ export async function executePurchase({
         await new Promise((resolve) => setTimeout(resolve, 2000));
         try {
           const refreshed = await Purchases.getCustomerInfo();
+          if (identityVersion !== _customerIdentityVersion) {
+            return { success: false, cancelled: false };
+          }
           hasActive = Object.keys(refreshed?.entitlements?.active ?? {}).length > 0;
           if (hasActive) break;
           console.warn(
@@ -528,11 +667,19 @@ export async function executePurchase({
       }
     }
 
-    // Always unlock after a confirmed purchase — Apple already charged the user.
-    // If entitlements still aren't showing (receipt processing delay), we grant
-    // access optimistically. The listener will correct this if the receipt is
-    // ever invalidated, which almost never happens.
-    setIsSubscribed(true);
+    // A completed store transaction is not enough to grant Premium. RevenueCat
+    // can lag while it processes the receipt, so also ask the server for a
+    // provider-confirmed entitlement before leaving access locked.
+    const serverHasAccess = hasActive ? undefined : await fetchSubscriptionStatus(setForCurrentCustomer);
+    if (identityVersion !== _customerIdentityVersion) {
+      return { success: false, cancelled: false };
+    }
+    const accessConfirmed = hasActive || serverHasAccess === true;
+    setForCurrentCustomer(accessConfirmed);
+
+    if (!accessConfirmed) {
+      return { success: false, cancelled: false, pending: true, customerInfo };
+    }
 
     return { success: true, customerInfo };
   } catch (error: any) {
@@ -545,19 +692,28 @@ export async function executePurchase({
 }
 
 export async function executeRestore(setIsSubscribed: (v: boolean) => void) {
+  const identityVersion = _customerIdentityVersion;
+  const setForCurrentCustomer = (value: boolean) =>
+    setSubscriptionForCurrentCustomer(identityVersion, setIsSubscribed, value);
+
   try {
     const restoredInfo = await Purchases.restorePurchases();
+    if (identityVersion !== _customerIdentityVersion) {
+      return { success: false };
+    }
     // react-native-purchases returns CustomerInfo directly (not a
     // { customerInfo } wrapper). Keep the null guard for store reconnects.
-    const isActive =
-      Object.keys(restoredInfo?.entitlements?.active ?? {}).length > 0 ||
-      (restoredInfo?.activeSubscriptions?.length ?? 0) > 0;
-    setIsSubscribed(isActive);
-    if (!isActive) {
-      await fetchSubscriptionStatus(setIsSubscribed).catch(() => {});
+    const hasEntitlement = Object.keys(restoredInfo?.entitlements?.active ?? {}).length > 0;
+    const serverHasAccess = hasEntitlement
+      ? undefined
+      : await fetchSubscriptionStatus(setForCurrentCustomer);
+    if (identityVersion !== _customerIdentityVersion) {
+      return { success: false };
     }
+    const accessConfirmed = hasEntitlement || serverHasAccess === true;
+    setForCurrentCustomer(accessConfirmed);
     return {
-      success: isActive,
+      success: accessConfirmed,
       customerInfo: restoredInfo,
     };
   } catch (error) {

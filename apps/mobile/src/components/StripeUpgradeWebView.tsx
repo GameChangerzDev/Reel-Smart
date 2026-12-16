@@ -7,7 +7,7 @@
  * the signed-in user on the first load — no sign-in loop, no blank pricing page.
  *
  * For unauthenticated users a native "Sign In First" wall is shown. Tapping it
- * opens the Auth0 modal; once the user signs in and the modal closes, this
+ * opens the sign-in modal; once the user signs in and the modal closes, this
  * component re-evaluates auth and auto-opens the Stripe flow.
  *
  * postMessage events handled:
@@ -203,7 +203,7 @@ export default function StripeUpgradeWebView({
               style={styles.authGateBtn}
             >
               <LogIn size={18} color="#FFF" />
-              <Text style={styles.authGateBtnText}>Sign In with Auth0</Text>
+              <Text style={styles.authGateBtnText}>Sign In</Text>
             </TouchableOpacity>
             <TouchableOpacity
               onPress={() => {

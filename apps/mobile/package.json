@@ -5,10 +5,13 @@
   "main": "index",
   "scripts": {
     "check:app-images": "node scripts/check-app-images.js",
+    "test:app-images": "node --test scripts/check-app-images.test.js",
+    "test:android-config": "node --test scripts/check-android-config.test.js",
+    "test:android-image-prebuild": "node --test scripts/check-android-image-prebuild.test.js",
+    "test:android-map-smoke": "node --test scripts/smoke-android-startup.test.mjs",
     "check:android-config": "node scripts/check-android-config.js",
     "smoke:android-startup": "node scripts/smoke-android-startup.mjs",
-    "eas-build-pre-install": "corepack enable && corepack prepare yarn@4.12.0 --activate && YARN_ENABLE_IMMUTABLE_INSTALLS=false yarn install && node scripts/check-app-images.js && node scripts/check-android-config.js",
-    "test:android-map-smoke": "node --test scripts/smoke-android-startup.test.mjs"
+    "eas-build-pre-install": "corepack enable && corepack prepare yarn@4.12.0 --activate && YARN_ENABLE_IMMUTABLE_INSTALLS=false yarn install && node scripts/check-app-images.js && node scripts/check-android-config.js"
   },
   "dependencies": {
     "@expo-google-fonts/dev": "0.4.7",
@@ -69,6 +72,7 @@
     "expo-three": "8.0.0",
     "expo-updates": "~57.0.29",
     "expo-web-browser": "~57.0.3",
+    "firebase": "^13.5.1",
     "html-to-image": "1.11.13",
     "lodash": "^4.18.1",
     "lucide-react-native": "0.525.0",
@@ -108,6 +112,7 @@
     "@expo/cli": "patch:@expo/cli@npm%3A57.0.25#~/.yarn/patches/@expo+cli+57.0.25.patch",
     "@expo/config-plugins": "*",
     "@expo/metro-runtime": "~57.0.19",
+    "@react-native/jest-preset": "0.86.3",
     "@tailwindcss/postcss": "4.1.18",
     "@types/jest": "29.5.14",
     "@types/node": "^22.0.0",

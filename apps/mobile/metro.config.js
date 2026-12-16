@@ -58,10 +58,6 @@ const WEB_ALIASES = {
   'react-native-purchases-ui': path.resolve(__dirname, './polyfills/shared/empty-component.tsx'),
 };
 const NATIVE_ALIASES = {
-  './Libraries/Components/TextInput/TextInput': path.resolve(
-    __dirname,
-    './polyfills/native/textinput.native.tsx'
-  ),
   'react-native-google-mobile-ads': path.resolve(
     __dirname,
     './polyfills/native/google-mobile-ads.native.tsx'
@@ -80,6 +76,13 @@ const DEV_ONLY_NATIVE_ALIASES = {
 const SHARED_ALIASES = {
   'expo-image': path.resolve(__dirname, './polyfills/shared/expo-image.tsx'),
 };
+const normalizePath = (p) =>
+  process.platform === 'win32' ? path.resolve(p).toLowerCase() : path.resolve(p);
+const POLYFILL_DIRS = [
+  normalizePath(path.join(__dirname, 'polyfills', 'native')) + path.sep,
+  normalizePath(path.join(__dirname, 'polyfills', 'web')) + path.sep,
+  normalizePath(path.join(__dirname, 'polyfills', 'shared')) + path.sep,
+];
 fs.mkdirSync(VIRTUAL_ROOT_UNRESOLVED, { recursive: true });
 config.watchFolders = [...config.watchFolders, VIRTUAL_ROOT, VIRTUAL_ROOT_UNRESOLVED];
 
@@ -87,11 +90,8 @@ config.watchFolders = [...config.watchFolders, VIRTUAL_ROOT, VIRTUAL_ROOT_UNRESO
 config.resolver.resolveRequest = (context, moduleName, platform) => {
   try {
     // Polyfills are not resolved by Metro
-    if (
-      context.originModulePath.startsWith(`${__dirname}/polyfills/native`) ||
-      context.originModulePath.startsWith(`${__dirname}/polyfills/web`) ||
-      context.originModulePath.startsWith(`${__dirname}/polyfills/shared`)
-    ) {
+    const originPath = normalizePath(context.originModulePath);
+    if (POLYFILL_DIRS.some((dir) => originPath.startsWith(dir))) {
       return context.resolveRequest(context, moduleName, platform);
     }
     // Wildcard alias for Expo Google Fonts

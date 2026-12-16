@@ -7,6 +7,8 @@ import {
   ActivityIndicator,
   StyleSheet,
   Linking,
+  Share,
+  Alert,
 } from 'react-native';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -20,6 +22,7 @@ import {
   ChevronUp,
   MapPin,
   Navigation,
+  Share2,
 } from 'lucide-react-native';
 import { reverseGeocodeAsync } from 'expo-location';
 import { getLocation } from '@/utils/useLocation';
@@ -27,7 +30,12 @@ import { useInAppPurchase } from '@/utils/iap';
 import BottomNavBar from '@/components/BottomNavBar';
 import RisingBubbles from '@/components/RisingBubbles';
 import LogoBadge from '@/components/LogoBadge';
-import { formatRegulationsRetrievedAt } from '@/utils/regulations';
+import {
+  buildRegulationsShareMessage,
+  formatRegulationsRetrievedAt,
+  isRegulationsRetrievalOutdated,
+  REGULATIONS_FRESHNESS_WINDOW_DAYS,
+} from '@/utils/regulations';
 
 const UNDERWATER_BG = `${process.env.EXPO_PUBLIC_APP_URL}/anything-uploads/67fc405a-0bd4-4a2a-b166-9ea82c079619.jpg`;
 const PRO_BADGE_URL = `${process.env.EXPO_PUBLIC_APP_URL}/anything-uploads/259f7140-6eba-462a-ac06-4668a8cd8a95.png`;
@@ -322,6 +330,7 @@ export default function RegulationsScreen() {
 
   const detectedStateName = US_STATES.find((s) => s.code === detectedState)?.name ?? detectedState;
   const retrievalLabel = formatRegulationsRetrievedAt(data?.retrievedAt);
+  const retrievalIsOutdated = isRegulationsRetrievalOutdated(data?.retrievedAt);
   const sourceLinks = Array.from(
     new Map(
       [
@@ -339,6 +348,17 @@ export default function RegulationsScreen() {
         ])
     ).values()
   );
+  const handleShareRegulations = async () => {
+    try {
+      await Share.share({
+        title: `Fishing regulations — ${data.state}`,
+        message: buildRegulationsShareMessage(data, retrievalLabel, sourceLinks),
+      });
+    } catch (error) {
+      console.error('[Regulations] Share error:', error);
+      Alert.alert('Unable to share regulations', 'Please try again.');
+    }
+  };
 
   // ── Pro gate — replaces body content when not subscribed ──
   const ProGate = () => (
@@ -693,7 +713,37 @@ export default function RegulationsScreen() {
         >
           {/* Agency info — no "coming soon" warning */}
           <View style={[styles.card, { marginTop: 4, marginBottom: 14 }]}>
-            <Text style={{ fontSize: 15, fontWeight: '800', color: '#FFF' }}>{data.state}</Text>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 10,
+              }}
+            >
+              <Text style={{ flex: 1, fontSize: 15, fontWeight: '800', color: '#FFF' }}>
+                {data.state}
+              </Text>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel={`Share ${data.state} fishing regulations and sources`}
+                onPress={handleShareRegulations}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 6,
+                  paddingHorizontal: 11,
+                  paddingVertical: 8,
+                  borderRadius: 9,
+                  borderWidth: 1,
+                  borderColor: cardBorder,
+                  backgroundColor: 'rgba(45,212,191,0.12)',
+                }}
+              >
+                <Share2 size={15} color={tealLight} />
+                <Text style={{ color: tealLight, fontSize: 12, fontWeight: '700' }}>Share</Text>
+              </TouchableOpacity>
+            </View>
             <Text style={{ fontSize: 13, color: tealLight, marginTop: 4 }}>{data.agency}</Text>
             <View style={{ marginTop: 10, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Fish size={14} color="#34D399" />
@@ -722,6 +772,35 @@ export default function RegulationsScreen() {
                 >
                   Retrieval time only; this is not an agency verification date.
                 </Text>
+                {retrievalIsOutdated && (
+                  <View
+                    accessibilityRole="alert"
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'flex-start',
+                      gap: 7,
+                      marginTop: 10,
+                      padding: 10,
+                      borderRadius: 8,
+                      backgroundColor: 'rgba(120,53,15,0.28)',
+                      borderWidth: 1,
+                      borderColor: 'rgba(251,191,36,0.3)',
+                    }}
+                  >
+                    <AlertCircle size={15} color="#FCD34D" />
+                    <Text
+                      style={{
+                        flex: 1,
+                        fontSize: 11,
+                        color: '#FCD34D',
+                        lineHeight: 16,
+                      }}
+                    >
+                      These results were retrieved more than {REGULATIONS_FRESHNESS_WINDOW_DAYS}{' '}
+                      days ago. Check the official agency source for current rules before fishing.
+                    </Text>
+                  </View>
+                )}
               </View>
             )}
           </View>

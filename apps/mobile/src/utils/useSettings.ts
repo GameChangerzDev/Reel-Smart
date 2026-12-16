@@ -34,28 +34,73 @@ export const DEFAULT_SETTINGS: AppSettings = {
   mapStyle: 'standard',
 };
 
-export function useSettings() {
-  // Internal state uses a loose Record so computed-property mutations
-  // never produce TS2322 / TS2345 errors under strict mode.
-  // The public API (getSetting / getStringSetting) re-applies strict types.
-  const [settings, setSettings] = useState<Record<string, SettingValue>>(DEFAULT_SETTINGS);
-  const [loaded, setLoaded] = useState(false);
+let cachedSettings: Record<string, SettingValue> | null = null;
+let hasLoadedCache = false;
+let loadPromise: Promise<Record<string, SettingValue>> | null = null;
+const settingsListeners = new Set<(next: Record<string, SettingValue>) => void>();
 
-  // Load persisted settings on mount
-  useEffect(() => {
-    AsyncStorage.getItem(SETTINGS_KEY)
+function notifySettingsListeners(next: Record<string, SettingValue>) {
+  cachedSettings = next;
+  hasLoadedCache = true;
+  settingsListeners.forEach((listener) => listener(next));
+}
+
+function loadSettingsOnce(): Promise<Record<string, SettingValue>> {
+  if (hasLoadedCache && cachedSettings) {
+    return Promise.resolve(cachedSettings);
+  }
+  if (!loadPromise) {
+    loadPromise = AsyncStorage.getItem(SETTINGS_KEY)
       .then((raw) => {
+        let next: Record<string, SettingValue> = { ...DEFAULT_SETTINGS };
         if (raw) {
           try {
             const parsed = JSON.parse(raw) as Record<string, SettingValue>;
-            setSettings({ ...DEFAULT_SETTINGS, ...parsed });
+            next = { ...DEFAULT_SETTINGS, ...parsed };
           } catch {
             // ignore parse errors, fall back to defaults
           }
         }
-        setLoaded(true);
+        notifySettingsListeners(next);
+        return next;
       })
-      .catch(() => setLoaded(true));
+      .catch(() => {
+        const fallback: Record<string, SettingValue> = cachedSettings ?? { ...DEFAULT_SETTINGS };
+        notifySettingsListeners(fallback);
+        return fallback;
+      })
+      .finally(() => {
+        loadPromise = null;
+      });
+  }
+  return loadPromise;
+}
+
+export function useSettings() {
+  // Internal state uses a loose Record so computed-property mutations
+  // never produce TS2322 / TS2345 errors under strict mode.
+  // The public API (getSetting / getStringSetting) re-applies strict types.
+  const [settings, setSettings] = useState<Record<string, SettingValue>>(
+    () => cachedSettings ?? { ...DEFAULT_SETTINGS }
+  );
+  const [loaded, setLoaded] = useState(hasLoadedCache);
+
+  // Subscribe to shared settings cache and load persisted settings once.
+  useEffect(() => {
+    const listener = (next: Record<string, SettingValue>) => {
+      setSettings(next);
+      setLoaded(true);
+    };
+    settingsListeners.add(listener);
+    if (hasLoadedCache && cachedSettings) {
+      setSettings(cachedSettings);
+      setLoaded(true);
+    } else {
+      void loadSettingsOnce();
+    }
+    return () => {
+      settingsListeners.delete(listener);
+    };
   }, []);
 
   const persist = useCallback((next: Record<string, SettingValue>) => {
@@ -65,27 +110,25 @@ export function useSettings() {
   /** Toggle a boolean setting. No-ops silently on string keys. */
   const toggle = useCallback(
     (key: string) => {
-      setSettings((prev) => {
-        const current = prev[key];
-        if (typeof current !== 'boolean') return prev;
-        const next = { ...prev, [key]: !current };
-        persist(next);
-        return next;
-      });
+      const base = cachedSettings ?? settings;
+      const current = base[key];
+      if (typeof current !== 'boolean') return;
+      const next = { ...base, [key]: !current };
+      notifySettingsListeners(next);
+      persist(next);
     },
-    [persist]
+    [persist, settings]
   );
 
   /** Set any setting to a new value. */
   const setSetting = useCallback(
     (key: string, value: SettingValue) => {
-      setSettings((prev) => {
-        const next = { ...prev, [key]: value };
-        persist(next);
-        return next;
-      });
+      const base = cachedSettings ?? settings;
+      const next = { ...base, [key]: value };
+      notifySettingsListeners(next);
+      persist(next);
     },
-    [persist]
+    [persist, settings]
   );
 
   /**

@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import * as ImagePicker from 'expo-image-picker';
 import {
   View,
@@ -32,6 +32,7 @@ import {
   LogIn,
   UserPlus,
   Upload,
+  Camera,
 } from 'lucide-react-native';
 import { format, isToday, isThisWeek, isThisMonth } from 'date-fns';
 import { useInAppPurchase } from '@/utils/iap';
@@ -297,7 +298,14 @@ export default function CatchesScreen() {
   });
   const [editError, setEditError] = useState('');
   const [savingEdit, setSavingEdit] = useState(false);
+  const savingEditRef = useRef(false);
   const [replacementImageUrl, setReplacementImageUrl] = useState<string | null>(null);
+  const [replacementPhotoCleanup, setReplacementPhotoCleanup] = useState<{
+    key: string;
+    storage: string;
+    url: string;
+    token: string;
+  } | null>(null);
 
   // Read layout and sort preferences from Settings
   const catchLogLayout = getStringSetting('catchLogLayout') || 'list';
@@ -360,6 +368,7 @@ export default function CatchesScreen() {
   const openEditCatch = useCallback((item: any) => {
     setEditingCatch(item);
     setReplacementImageUrl(null);
+    setReplacementPhotoCleanup(null);
     setEditDraft({
       species: item.species ?? '',
       estimated_length_in: item.estimated_length_in?.toString() ?? '',
@@ -370,28 +379,61 @@ export default function CatchesScreen() {
     setEditError('');
   }, []);
 
+  const cleanupReplacementPhoto = useCallback(
+    async (
+      catchId: number,
+      cleanup: { key: string; storage: string; url: string; token: string }
+    ) => {
+      const response = await authFetch(`${process.env.EXPO_PUBLIC_APP_URL}/api/upload/cleanup`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ catchId, ...cleanup }),
+      });
+      return response.ok;
+    },
+    []
+  );
+
   const closeEditCatch = useCallback(() => {
     if (savingEdit || uploadingPhoto) return;
+    if (editingCatch && replacementPhotoCleanup) {
+      void cleanupReplacementPhoto(editingCatch.id, replacementPhotoCleanup).catch((error) =>
+        console.warn('Could not clean up unused catch photo:', error)
+      );
+    }
     setEditingCatch(null);
     setEditError('');
     setReplacementImageUrl(null);
-  }, [savingEdit, uploadingPhoto]);
+    setReplacementPhotoCleanup(null);
+  }, [cleanupReplacementPhoto, editingCatch, replacementPhotoCleanup, savingEdit, uploadingPhoto]);
 
-  const replaceCatchPhoto = useCallback(async () => {
+  const replaceCatchPhoto = useCallback(async (source: 'camera' | 'library') => {
     if (!editingCatch || savingEdit || uploadingPhoto) return;
     setEditError('');
     try {
-      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (permission.status !== 'granted') {
-        setEditError('Allow photo library access to replace this catch photo.');
-        return;
+      if (source === 'camera') {
+        const permission = await ImagePicker.requestCameraPermissionsAsync();
+        if (permission.status !== 'granted') {
+          setEditError('Allow camera access to take a replacement catch photo.');
+          return;
+        }
+      } else {
+        const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (permission.status !== 'granted') {
+          setEditError('Allow photo library access to replace this catch photo.');
+          return;
+        }
       }
 
-      const selection = await ImagePicker.launchImageLibraryAsync({
+      const pickerOptions = {
         mediaTypes: ['images'] as any,
         allowsEditing: true,
         quality: 0.8,
-      });
+      };
+      const selection =
+        source === 'camera'
+          ? await ImagePicker.launchCameraAsync(pickerOptions)
+          : await ImagePicker.launchImageLibraryAsync(pickerOptions);
       const asset = selection.canceled ? undefined : selection.assets?.[0];
       if (!asset) return;
 
@@ -405,16 +447,29 @@ export default function CatchesScreen() {
       if (uploadResult.error) throw new Error(uploadResult.error);
       if (!uploadResult.url) throw new Error('Upload returned no photo URL.');
 
+      if (replacementPhotoCleanup) {
+        void cleanupReplacementPhoto(editingCatch.id, replacementPhotoCleanup).catch((error) =>
+          console.warn('Could not clean up replaced catch photo:', error)
+        );
+      }
       setReplacementImageUrl(uploadResult.url);
+      setReplacementPhotoCleanup(uploadResult.cleanup ?? null);
     } catch (error) {
       setEditError(
         error instanceof Error ? error.message : 'Could not replace the photo. Try again.'
       );
     }
-  }, [editingCatch, savingEdit, uploadingPhoto, uploadCatchPhoto]);
+  }, [
+    cleanupReplacementPhoto,
+    editingCatch,
+    replacementPhotoCleanup,
+    savingEdit,
+    uploadingPhoto,
+    uploadCatchPhoto,
+  ]);
 
   const saveCatchEdit = useCallback(async () => {
-    if (!editingCatch || savingEdit || uploadingPhoto) return;
+    if (!editingCatch || savingEditRef.current || savingEdit || uploadingPhoto) return;
     const species = editDraft.species.trim();
     if (!species) {
       setEditError('Enter a species name.');
@@ -443,24 +498,32 @@ export default function CatchesScreen() {
       return;
     }
 
+    savingEditRef.current = true;
     setSavingEdit(true);
     setEditError('');
+    let receivedUpdateFailure = false;
     try {
-      const response = await authFetch(`${process.env.EXPO_PUBLIC_APP_URL}/api/catches`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          id: editingCatch.id,
-          species,
-          estimated_length_in: length.value,
-          estimated_weight_lb: weight.value,
-          location_name: editDraft.location_name.trim() || null,
-          water_type: editDraft.water_type,
-          ...(replacementImageUrl ? { image_url: replacementImageUrl } : {}),
-        }),
-      });
+      let response;
+      try {
+        response = await authFetch(`${process.env.EXPO_PUBLIC_APP_URL}/api/catches`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            id: editingCatch.id,
+            species,
+            estimated_length_in: length.value,
+            estimated_weight_lb: weight.value,
+            location_name: editDraft.location_name.trim() || null,
+            water_type: editDraft.water_type,
+            ...(replacementImageUrl ? { image_url: replacementImageUrl } : {}),
+          }),
+        });
+      } catch {
+        throw new Error('Could not save changes. Check your connection and try again.');
+      }
       const result = await response.json().catch(() => null);
       if (!response.ok) {
+        receivedUpdateFailure = true;
         throw new Error(result?.error || `Could not save changes (${response.status}).`);
       }
       setCatches((current) =>
@@ -468,12 +531,33 @@ export default function CatchesScreen() {
       );
       setEditingCatch(null);
       setReplacementImageUrl(null);
+      setReplacementPhotoCleanup(null);
     } catch (error) {
+      if (receivedUpdateFailure && editingCatch && replacementPhotoCleanup) {
+        try {
+          const cleaned = await cleanupReplacementPhoto(editingCatch.id, replacementPhotoCleanup);
+          if (cleaned) {
+            setReplacementImageUrl(null);
+            setReplacementPhotoCleanup(null);
+          }
+        } catch (cleanupError) {
+          console.warn('Could not clean up unused catch photo:', cleanupError);
+        }
+      }
       setEditError(error instanceof Error ? error.message : 'Could not save changes. Try again.');
     } finally {
+      savingEditRef.current = false;
       setSavingEdit(false);
     }
-  }, [editingCatch, editDraft, replacementImageUrl, savingEdit, uploadingPhoto]);
+  }, [
+    cleanupReplacementPhoto,
+    editingCatch,
+    editDraft,
+    replacementImageUrl,
+    replacementPhotoCleanup,
+    savingEdit,
+    uploadingPhoto,
+  ]);
 
   // Delete a single catch by id
   const deleteCatch = useCallback(
@@ -1483,25 +1567,46 @@ export default function CatchesScreen() {
                   style={styles.editPhotoPreview}
                   contentFit="cover"
                 />
-                <TouchableOpacity
-                  accessibilityRole="button"
-                  accessibilityLabel="Replace catch photo"
-                  onPress={replaceCatchPhoto}
-                  disabled={savingEdit || uploadingPhoto}
-                  style={[
-                    styles.editPhotoButton,
-                    (savingEdit || uploadingPhoto) && { opacity: 0.65 },
-                  ]}
-                >
-                  {uploadingPhoto ? (
-                    <ActivityIndicator color={tealLight} size="small" />
-                  ) : (
-                    <Upload size={16} color={tealLight} />
-                  )}
-                  <Text style={{ color: tealLight, fontWeight: '700', fontSize: 13 }}>
-                    {uploadingPhoto ? 'Uploading photo…' : 'Replace Photo'}
-                  </Text>
-                </TouchableOpacity>
+                <View style={{ flex: 1, gap: 8 }}>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel="Replace catch photo"
+                    onPress={() => replaceCatchPhoto('library')}
+                    disabled={savingEdit || uploadingPhoto}
+                    style={[
+                      styles.editPhotoButton,
+                      (savingEdit || uploadingPhoto) && { opacity: 0.65 },
+                    ]}
+                  >
+                    {uploadingPhoto ? (
+                      <ActivityIndicator color={tealLight} size="small" />
+                    ) : (
+                      <Upload size={16} color={tealLight} />
+                    )}
+                    <Text style={{ color: tealLight, fontWeight: '700', fontSize: 13 }}>
+                      {uploadingPhoto ? 'Uploading photo…' : 'Photo Library'}
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel="Take replacement photo"
+                    onPress={() => replaceCatchPhoto('camera')}
+                    disabled={savingEdit || uploadingPhoto}
+                    style={[
+                      styles.editPhotoButton,
+                      (savingEdit || uploadingPhoto) && { opacity: 0.65 },
+                    ]}
+                  >
+                    {uploadingPhoto ? (
+                      <ActivityIndicator color={tealLight} size="small" />
+                    ) : (
+                      <Camera size={16} color={tealLight} />
+                    )}
+                    <Text style={{ color: tealLight, fontWeight: '700', fontSize: 13 }}>
+                      Take Photo
+                    </Text>
+                  </TouchableOpacity>
+                </View>
               </View>
               {replacementImageUrl ? (
                 <Text style={styles.editPhotoHint}>

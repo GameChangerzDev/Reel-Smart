@@ -3,8 +3,7 @@ import test from 'node:test';
 import { deflateSync } from 'node:zlib';
 import {
   analyzeMapTiles,
-  isHomeScreen,
-  isSignedInProfile,
+  checkForStartupError,
   redactSensitiveText,
 } from './smoke-android-startup.mjs';
 
@@ -83,15 +82,21 @@ test('redacts Google Maps keys and signed URLs', () => {
   assert.match(output, /\[REDACTED_URL\]/);
 });
 
-test('recognizes Home only when its greeting and quick access content are visible', () => {
-  assert.equal(
-    isHomeScreen('<node text="Good Morning" /><node text="Quick Access" />'),
-    true
-  );
-  assert.equal(isHomeScreen('<node text="Good Morning" />'), false);
-});
+for (const [label, logLine] of [
+  ['React Native JavaScript errors', 'E/ReactNativeJS: onboarding storage failed'],
+  ['Android runtime errors', 'E/AndroidRuntime: startup crashed'],
+  ['fatal Android exceptions', 'FATAL EXCEPTION: main'],
+]) {
+  test(`fails startup verification on ${label}`, () => {
+    assert.throws(
+      () => checkForStartupError(logLine, '/tmp/android-startup.log'),
+      /Android reported a startup error/
+    );
+  });
+}
 
-test('recognizes an authenticated profile from its sign-out control', () => {
-  assert.equal(isSignedInProfile('<node text="Log Out" />'), true);
-  assert.equal(isSignedInProfile('<node text="Sign In" />'), false);
+test('allows startup logs without a React Native or Android runtime error', () => {
+  assert.doesNotThrow(() =>
+    checkForStartupError('I/ActivityTaskManager: app resumed', '/tmp/android-startup.log')
+  );
 });

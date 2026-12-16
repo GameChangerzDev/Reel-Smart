@@ -11,7 +11,7 @@
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { useAuth } from '@/utils/auth/useAuth';
 import { AuthModal } from '@/utils/auth/useAuthModal';
-import Auth0Modal from '@/components/Auth0Modal';
+import FirebaseAuthModal from '@/components/FirebaseAuthModal';
 import { identifyRevenueCatUser, useInAppPurchase } from '@/utils/iap';
 import { useInAppPurchaseStore } from '@/utils/iap';
 // Import removed: startBackgroundLocationTracking is now only used in Settings
@@ -79,9 +79,9 @@ export default function RootLayout() {
     }
   }, [auth?.user?.id, setIsSubscribed]);
 
-  // Tag RevenueCat subscriber with the Auth0 email for cross-platform entitlement sync.
+  // Tag the RevenueCat subscriber with the verified account email for cross-platform entitlement sync.
   // This runs when the app launches with a persisted session (already signed in),
-  // complementing the email tagging done inside Auth0Modal after fresh sign-in.
+  // complementing the email tagging done after a fresh Firebase sign-in.
   useEffect(() => {
     if (!auth?.user?.email || Platform.OS === 'web') return;
     import('react-native-purchases')
@@ -107,6 +107,9 @@ export default function RootLayout() {
 
   useEffect(() => {
     if (isReady || timedOut) {
+      console.info(
+        `[Startup] RootLayout gate cleared (isReady=${isReady}, timedOut=${timedOut}, hasUser=${Boolean(auth?.user?.id)})`
+      );
       // Swallow any native splash errors — a failure to hide the splash screen
       // must never crash the app. On iOS a rejected Promise from a native module
       // can propagate as an unhandled exception and trigger SIGABRT.
@@ -114,7 +117,7 @@ export default function RootLayout() {
         console.warn('[Splash] hideAsync error (non-fatal):', e);
       });
     }
-  }, [isReady, timedOut]);
+  }, [isReady, timedOut, auth?.user?.id]);
 
   if (!isReady && !timedOut) {
     // Return a dark screen matching the app background colour instead of null.
@@ -226,9 +229,9 @@ export default function RootLayout() {
               }}
             />
           </Stack>
-          {/* iOS / Android → Auth0 Universal Login modal
-              Web          → platform's built-in AuthModal (iframe flow) */}
-          {Platform.OS === 'web' ? <AuthModal /> : <Auth0Modal />}
+          {/* Native apps use the Firebase email-code modal. Expo web uses the
+              shared sign-in page inside an iframe. */}
+          {Platform.OS === 'web' ? <AuthModal /> : <FirebaseAuthModal />}
         </GestureHandlerRootView>
       </QueryClientProvider>
     </ErrorBoundary>

@@ -781,7 +781,12 @@ export default function MapScreen() {
   const cardBorder = colors.cardBorder;
 
   const mapRef = useRef<any>(null);
+  const mapTilesTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [mapRenderKey, setMapRenderKey] = useState(0);
+  const [mapTilesUnloaded, setMapTilesUnloaded] = useState(false);
   const watchSub = useRef<LocationSubscription | null>(null);
+  const watchRequestIdRef = useRef(0);
+  const mountedRef = useRef(true);
   const locationTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [locationPermDenied, setLocationPermDenied] = useState(false);
   const appStateRef = useRef<AppStateStatus>(AppState.currentState);
@@ -789,7 +794,7 @@ export default function MapScreen() {
   const [location, setLocation] = useState<LocationObject | null>(null);
   // locationRef always mirrors location state — callbacks can safely read
   // locationRef.current without adding `location` to their dependency arrays,
-  // which prevents the stale-closure null crash on Android (first render before GPS fix).
+  // which prevents restart loops and stale-closure null issues on Android.
   const locationRef = useRef<LocationObject | null>(null);
   useEffect(() => {
     locationRef.current = location;
@@ -811,6 +816,44 @@ export default function MapScreen() {
     latitudeDelta: 2,
     longitudeDelta: 2,
   });
+  const mapRegionRef = useRef(initialRegion);
+
+  const handleMapReady = useCallback(() => {
+    if (Platform.OS !== 'android' || mapStyle === 'none') return;
+    if (mapTilesTimeoutRef.current !== null) {
+      clearTimeout(mapTilesTimeoutRef.current);
+    }
+    mapTilesTimeoutRef.current = setTimeout(() => {
+      mapTilesTimeoutRef.current = null;
+      setMapTilesUnloaded(true);
+    }, 15_000);
+  }, [mapStyle]);
+
+  const handleMapLoaded = useCallback(() => {
+    if (mapTilesTimeoutRef.current !== null) {
+      clearTimeout(mapTilesTimeoutRef.current);
+      mapTilesTimeoutRef.current = null;
+    }
+    setMapTilesUnloaded(false);
+  }, []);
+
+  const retryMapTiles = useCallback(() => {
+    if (mapTilesTimeoutRef.current !== null) {
+      clearTimeout(mapTilesTimeoutRef.current);
+      mapTilesTimeoutRef.current = null;
+    }
+    setMapTilesUnloaded(false);
+    setMapRenderKey((key) => key + 1);
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (mapTilesTimeoutRef.current !== null) {
+        clearTimeout(mapTilesTimeoutRef.current);
+      }
+    },
+    []
+  );
 
   const openSheet = useCallback((s: NearbySpecies) => {
     setSelectedSpecies(s);
@@ -853,6 +896,7 @@ export default function MapScreen() {
   }, []);
 
   const startWatching = useCallback(async () => {
+    const requestId = ++watchRequestIdRef.current;
     if (locationTimeoutRef.current !== null) {
       clearTimeout(locationTimeoutRef.current);
       locationTimeoutRef.current = null;
@@ -861,11 +905,15 @@ export default function MapScreen() {
       watchSub.current.remove();
       watchSub.current = null;
     }
-    setLoading(true);
+    // Avoid flashing the loading spinner / hiding badges when we already have a fix.
+    if (!locationRef.current) {
+      setLoading(true);
+    }
     setLocationError(false);
     setLocationPermDenied(false);
     try {
       const { status, canAskAgain } = await requestForegroundPermissionsAsync();
+      if (!mountedRef.current || requestId !== watchRequestIdRef.current) return;
       if (status !== 'granted') {
         setLocationPermDenied(!canAskAgain);
         setLocationError(true);
@@ -874,36 +922,47 @@ export default function MapScreen() {
       }
       let lastKnown = await getLastKnownPositionAsync({ maxAge: 600_000 });
       if (!lastKnown) lastKnown = await getLastKnownPositionAsync({});
+      if (!mountedRef.current || requestId !== watchRequestIdRef.current) return;
       let firstFixReceived = false;
       if (lastKnown) {
         firstFixReceived = true;
+        locationRef.current = lastKnown;
         setLocation(lastKnown);
         setLoading(false);
+        const nextRegion = {
+          latitude: lastKnown.coords.latitude,
+          longitude: lastKnown.coords.longitude,
+          latitudeDelta: 0.15,
+          longitudeDelta: 0.15,
+        };
+        mapRegionRef.current = nextRegion;
         if (mapRef.current) {
-          mapRef.current.animateToRegion(
-            {
-              latitude: lastKnown.coords.latitude,
-              longitude: lastKnown.coords.longitude,
-              latitudeDelta: 0.15,
-              longitudeDelta: 0.15,
-            },
-            400
-          );
+          mapRef.current.animateToRegion(nextRegion, 400);
         }
         fetchNearbySpecies(lastKnown.coords.latitude, lastKnown.coords.longitude);
       }
       if (!firstFixReceived) {
         locationTimeoutRef.current = setTimeout(() => {
           locationTimeoutRef.current = null;
+          if (!mountedRef.current || requestId !== watchRequestIdRef.current) return;
           setLocationError(true);
           setLoading(false);
         }, 18_000);
       }
       const accuracy = Accuracy.High;
-      watchSub.current = await watchPositionAsync(
-        { accuracy, timeInterval: 2000, distanceInterval: 0 },
+      const subscription = await watchPositionAsync(
+        { accuracy, timeInterval: 5000, distanceInterval: 5 },
         (loc) => {
-          setLocation(loc);
+          if (!mountedRef.current || requestId !== watchRequestIdRef.current) return;
+          const prev = locationRef.current;
+          const movedSignificantly =
+            !prev ||
+            Math.abs(prev.coords.latitude - loc.coords.latitude) > 0.00005 ||
+            Math.abs(prev.coords.longitude - loc.coords.longitude) > 0.00005;
+          if (movedSignificantly) {
+            locationRef.current = loc;
+            setLocation(loc);
+          }
           if (!firstFixReceived) {
             firstFixReceived = true;
             if (locationTimeoutRef.current !== null) {
@@ -911,59 +970,50 @@ export default function MapScreen() {
               locationTimeoutRef.current = null;
             }
             setLoading(false);
+            const nextRegion = {
+              latitude: loc.coords.latitude,
+              longitude: loc.coords.longitude,
+              latitudeDelta: 0.08,
+              longitudeDelta: 0.08,
+            };
+            mapRegionRef.current = nextRegion;
             if (mapRef.current) {
-              mapRef.current.animateToRegion(
-                {
-                  latitude: loc.coords.latitude,
-                  longitude: loc.coords.longitude,
-                  latitudeDelta: 0.08,
-                  longitudeDelta: 0.08,
-                },
-                600
-              );
+              mapRef.current.animateToRegion(nextRegion, 600);
             }
-            if (!location) return; // Android null guard — location is null before first GPS fix
-            mapRef.current.animateToRegion(
-              {
-                latitude: loc.coords.latitude,
-                longitude: loc.coords.longitude,
-                latitudeDelta: 0.08,
-                longitudeDelta: 0.08,
-              },
-              600
-            );
             fetchNearbySpecies(loc.coords.latitude, loc.coords.longitude);
           }
         }
       );
+      if (!mountedRef.current || requestId !== watchRequestIdRef.current) {
+        subscription.remove();
+        return;
+      }
+      watchSub.current = subscription;
     } catch (err) {
       console.error('[Map] Location error:', err);
       if (locationTimeoutRef.current !== null) {
         clearTimeout(locationTimeoutRef.current);
         locationTimeoutRef.current = null;
       }
+      if (!mountedRef.current || requestId !== watchRequestIdRef.current) return;
       setLocationError(true);
       setLoading(false);
     }
-  }, [fetchNearbySpecies, mapRef, location]);
+  }, [fetchNearbySpecies]);
 
-  const centerOnLocation = useCallback(
-    (loc?: any) => {
-      const target = loc ?? location;
-      if (target && mapRef.current) {
-        mapRef.current.animateToRegion(
-          {
-            latitude: target.coords.latitude,
-            longitude: target.coords.longitude,
-            latitudeDelta: 0.08,
-            longitudeDelta: 0.08,
-          },
-          600
-        );
-      }
-    },
-    [location, mapRef]
-  );
+  const centerOnLocation = useCallback((loc?: any) => {
+    const target = loc ?? locationRef.current;
+    if (target && mapRef.current) {
+      const nextRegion = {
+        latitude: target.coords.latitude,
+        longitude: target.coords.longitude,
+        latitudeDelta: 0.08,
+        longitudeDelta: 0.08,
+      };
+      mapRegionRef.current = nextRegion;
+      mapRef.current.animateToRegion(nextRegion, 600);
+    }
+  }, []);
 
   const fetchCatches = useCallback(async () => {
     if (!auth?.user?.id) {
@@ -981,9 +1031,11 @@ export default function MapScreen() {
   }, [auth?.user?.id]);
 
   useEffect(() => {
+    mountedRef.current = true;
     startWatching();
-    fetchCatches();
     return () => {
+      mountedRef.current = false;
+      watchRequestIdRef.current += 1;
       if (watchSub.current) {
         watchSub.current.remove();
         watchSub.current = null;
@@ -993,7 +1045,11 @@ export default function MapScreen() {
         locationTimeoutRef.current = null;
       }
     };
-  }, [startWatching, fetchCatches]);
+  }, [startWatching]);
+
+  useEffect(() => {
+    fetchCatches();
+  }, [fetchCatches]);
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', (nextState: AppStateStatus) => {
@@ -1035,6 +1091,9 @@ export default function MapScreen() {
     }
     return (
       <View
+        testID="standard-map-smoke-target"
+        accessibilityLabel="Standard map"
+        accessible
         style={{
           height: 260,
           borderRadius: 16,
@@ -1044,11 +1103,17 @@ export default function MapScreen() {
         }}
       >
         <MapView
+          key={mapRenderKey}
           ref={mapRef}
           style={{ flex: 1 }}
           provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined}
-          initialRegion={initialRegion}
+          initialRegion={mapRegionRef.current}
+          onRegionChangeComplete={(region: typeof initialRegion) => {
+            mapRegionRef.current = region;
+          }}
           mapType={mapStyle}
+          onMapReady={handleMapReady}
+          onMapLoaded={handleMapLoaded}
           showsUserLocation
           showsMyLocationButton={false}
           showsCompass
@@ -1080,6 +1145,56 @@ export default function MapScreen() {
             ) : null
           )}
         </MapView>
+
+        {mapTilesUnloaded && (
+          <View
+            accessibilityRole="alert"
+            testID="map-tiles-network-hint"
+            style={{
+              position: 'absolute',
+              top: 10,
+              left: 10,
+              right: 10,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 12,
+              paddingVertical: 10,
+              paddingLeft: 12,
+              paddingRight: 8,
+              borderRadius: 12,
+              backgroundColor: isDark ? 'rgba(8,20,45,0.96)' : 'rgba(255,255,255,0.97)',
+              borderWidth: 1,
+              borderColor: cardBorder,
+            }}
+          >
+            <Text
+              style={{
+                flex: 1,
+                color: colors.text,
+                fontSize: 12,
+                lineHeight: 17,
+              }}
+            >
+              Map tiles aren’t loading. Check your connection and try again.
+            </Text>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Retry loading map tiles"
+              testID="retry-map-tiles"
+              onPress={retryMapTiles}
+              style={{
+                minHeight: 36,
+                justifyContent: 'center',
+                paddingHorizontal: 12,
+                borderRadius: 9,
+                backgroundColor: colors.teal,
+              }}
+            >
+              <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700' }}>Retry</Text>
+            </TouchableOpacity>
+          </View>
+        )}
 
         {location && (
           <TouchableOpacity

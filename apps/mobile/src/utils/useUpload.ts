@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { authFetch, getJwt } from './auth/getSession';
 
 interface UploadInputReactNative {
   reactNativeAsset: { uri: string; name?: string | null; mimeType?: string | null; file?: File };
@@ -21,6 +22,7 @@ type UploadInput = UploadInputReactNative | UploadInputUrl | UploadInputBase64 |
 interface UploadResult {
   url?: string;
   mimeType?: string | null;
+  cleanup?: { key: string; storage: string; url: string; token: string };
   error?: string;
 }
 
@@ -41,7 +43,12 @@ async function readResult(status: number, body: string): Promise<UploadResult> {
   if (status === 413) {
     throw new Error('Upload failed: File too large.');
   }
-  let data: { url?: string; mimeType?: string | null; error?: string } = {};
+  let data: {
+    url?: string;
+    mimeType?: string | null;
+    cleanup?: { key: string; storage: string; url: string; token: string };
+    error?: string;
+  } = {};
   try {
     data = JSON.parse(body);
   } catch (_error) {
@@ -50,11 +57,11 @@ async function readResult(status: number, body: string): Promise<UploadResult> {
   if (status < 200 || status >= 300 || !data.url) {
     throw new Error(data.error ?? `Upload failed (${status})`);
   }
-  return { url: data.url, mimeType: data.mimeType || null };
+  return { url: data.url, mimeType: data.mimeType || null, cleanup: data.cleanup };
 }
 
 async function post(body: BodyInit, contentType: string | null): Promise<UploadResult> {
-  const response = await globalThis.fetch(getUploadUrl(), {
+  const response = await authFetch(getUploadUrl(), {
     method: 'POST',
     headers: contentType ? { 'Content-Type': contentType } : {},
     body,
@@ -80,6 +87,7 @@ function useUpload(): [(input: UploadInput) => Promise<UploadResult>, UploadHook
           uploadType: FileSystem.FileSystemUploadType.MULTIPART,
           fieldName: 'file',
           mimeType: asset.mimeType ?? undefined,
+          headers: getJwt() ? { Authorization: `Bearer ${getJwt()}` } : {},
         });
         return await readResult(result.status, result.body);
       }
@@ -89,7 +97,10 @@ function useUpload(): [(input: UploadInput) => Promise<UploadResult>, UploadHook
       if ('base64' in input) {
         return await post(JSON.stringify({ base64: input.base64 }), 'application/json');
       }
-      return await post(input.buffer as unknown as BodyInit, 'application/octet-stream');
+      if ('buffer' in input) {
+        return await post(input.buffer as unknown as BodyInit, 'application/octet-stream');
+      }
+      throw new Error('Upload failed: unsupported input');
     } catch (uploadError) {
       if (uploadError instanceof Error) {
         return { error: uploadError.message };

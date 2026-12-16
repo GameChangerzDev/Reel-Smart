@@ -296,7 +296,7 @@ export default function ProfileScreen() {
   }, [authUserId, authUserName, authUserImage]);
 
   // Reload profile data on every screen focus — covers:
-  //  • first mount after sign-in (screen was cached under Auth0 modal)
+  //  • first mount after sign-in (screen remained mounted under the auth modal)
   //  • returning to the profile tab after editing from another screen
   useFocusEffect(
     useCallback(() => {
@@ -306,7 +306,7 @@ export default function ProfileScreen() {
 
   // ── ANDROID FIX: re-fetch when auth changes while screen is already focused ──
   // useFocusEffect only fires when the screen (re)gains focus. On Android the
-  // Auth0 modal is an overlay — the underlying screen never loses focus, so
+  // The auth modal is an overlay — the underlying screen never loses focus, so
   // useFocusEffect never re-runs after sign-in completes. This effect watches
   // auth?.user?.id directly so the profile loads the moment setAuth() is called.
   useEffect(() => {

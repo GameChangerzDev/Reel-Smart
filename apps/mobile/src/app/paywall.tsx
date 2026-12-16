@@ -30,7 +30,10 @@ import {
 } from 'lucide-react-native';
 import { useInAppPurchase } from '@/utils/iap';
 import { useInAppPurchaseStore } from '@/utils/iap/store';
-import { subscribeToOfferingsResult } from '@/utils/iap/useInAppPurchase';
+import {
+  OFFERINGS_LOAD_TIMEOUT_MS,
+  subscribeToOfferingsResult,
+} from '@/utils/iap/useInAppPurchase';
 import { useAuthStore } from '@/utils/auth/store';
 import StripeUpgradeWebView from '@/components/StripeUpgradeWebView';
 
@@ -135,13 +138,6 @@ function annualPerMonth(priceString: string, priceAmountMicros: number | undefin
   return '';
 }
 
-/** Max ms to wait for offerings before showing the error/retry UI.
- *  Acts as a safety-net timeout — subscribeToOfferingsResult notifies us
- *  immediately when the retry loop completes (success or failure), so this
- *  timeout usually never fires. Set to 22 s (slightly more than the 8-retry
- *  ~20 s window) to give genuine slow-connect devices a final grace period. */
-const OFFERINGS_WAIT_TIMEOUT_MS = 22_000;
-
 export default function PaywallScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -167,7 +163,7 @@ export default function PaywallScreen() {
   // Three possible states for the plan section:
   //   'loading'  — SDK ready but offerings not yet fetched (Android: BillingClient connecting)
   //   'ready'    — packages available, show plan cards
-  //   'error'    — 38 s elapsed with no packages; show retry + Stripe fallback
+  //   'error'    — plans unavailable; show retry + Stripe fallback
   const [offeringsState, setOfferingsState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [isRetrying, setIsRetrying] = useState(false);
   // Seed from nav param — annual is default (best value)
@@ -242,7 +238,7 @@ export default function PaywallScreen() {
       offeringsTimeoutRef.current = setTimeout(() => {
         offeringsTimeoutRef.current = null;
         setOfferingsState((prev) => (prev === 'ready' ? 'ready' : 'error'));
-      }, OFFERINGS_WAIT_TIMEOUT_MS);
+      }, OFFERINGS_LOAD_TIMEOUT_MS);
     }
 
     // Subscribe to the one-shot completion callback from the retry loop
@@ -297,7 +293,9 @@ export default function PaywallScreen() {
     }
     try {
       const loaded = await reloadOfferings();
-      setOfferingsState(loaded ? 'ready' : 'error');
+      if (!loaded) {
+        setOfferingsState('error');
+      }
     } catch {
       setOfferingsState('error');
     } finally {
@@ -361,6 +359,11 @@ export default function PaywallScreen() {
     const result = await purchasePackage({ pkg: selectedPkg });
     if (result?.success) {
       router.back();
+    } else if (result?.pending) {
+      Alert.alert(
+        'Purchase Processing',
+        'The store completed your purchase, but RevenueCat is still confirming access. Premium will unlock after confirmation. Try Restore Purchases in a moment if access does not appear.'
+      );
     } else if (!result?.cancelled) {
       Alert.alert(
         'Purchase Failed',
@@ -449,8 +452,8 @@ export default function PaywallScreen() {
             }}
           >
             {Platform.OS === 'android'
-              ? 'Could not connect to Google Play. Make sure you are online and that Google Play Services are up to date.'
-              : 'Could not load subscription options. Please check your connection.'}
+              ? 'Google Play Billing is unavailable. Check your connection and make sure Google Play Services are up to date, then retry.'
+              : 'Subscription plans are temporarily unavailable. Check your connection and try again.'}
           </Text>
           <TouchableOpacity
             onPress={retryOfferings}

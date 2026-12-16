@@ -20,6 +20,8 @@ import {
   mockGetOfferings,
   mockGetCustomerInfo,
   mockAddCustomerInfoUpdateListener,
+  mockLogIn,
+  mockLogOut,
   mockPurchasePackage,
   mockRestorePurchases,
 } from './__mocks__/react-native-purchases';
@@ -27,7 +29,13 @@ import {
 jest.mock('react-native-purchases', () =>
   jest.requireActual('./__mocks__/react-native-purchases')
 );
-jest.mock('../store', () => ({ useInAppPurchaseStore: jest.fn() }));
+jest.mock('../store', () => {
+  const setIsSubscribed = jest.fn();
+  const useInAppPurchaseStore = Object.assign(jest.fn(), {
+    getState: () => ({ setIsSubscribed }),
+  });
+  return { useInAppPurchaseStore, __mockSetIsSubscribed: setIsSubscribed };
+});
 jest.mock('../../auth/store', () => ({
   useAuthStore: Object.assign(jest.fn(), { getState: () => ({ auth: null }) }),
 }));
@@ -36,12 +44,16 @@ import {
   _resetForTesting,
   getRevenueCatAPIKey,
   loadOfferings,
+  forceReloadOfferings,
+  OFFERINGS_LOAD_TIMEOUT_MS,
   fetchSubscriptionStatus,
   initiatePurchases,
   getAvailablePackagesFromOfferings,
   getSubscriptionsFromOfferings,
   executePurchase,
   executeRestore,
+  identifyRevenueCatUser,
+  resetRevenueCatCustomer,
 } from '../useInAppPurchase';
 
 // --- Helpers ---
@@ -98,6 +110,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  jest.clearAllTimers();
   jest.useRealTimers();
 });
 
@@ -175,6 +188,29 @@ describe('initiatePurchases', () => {
     expect(cbs.setIsReady).toHaveBeenCalledWith(true);
   });
 
+  test('keeps startup ready when RevenueCat requests are unavailable', async () => {
+    const offeringsError = Object.assign(new Error('Network unavailable'), { code: 7 });
+    mockGetOfferings.mockRejectedValue(offeringsError);
+    mockGetCustomerInfo.mockRejectedValue(new Error('Network unavailable'));
+    const cbs = makeStoreCallbacks();
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+
+    const initialization = initiatePurchases(cbs);
+
+    // The root screen must not wait for an online RevenueCat response.
+    expect(cbs.setIsReady).toHaveBeenCalledWith(true);
+    await initialization;
+    await Promise.resolve();
+
+    expect(mockConfigure).toHaveBeenCalledWith({ apiKey: getRevenueCatAPIKey() });
+    expect(cbs.setIsReady).toHaveBeenCalledWith(true);
+    expect(warn).toHaveBeenCalled();
+    expect(error).not.toHaveBeenCalled();
+    warn.mockRestore();
+    error.mockRestore();
+  });
+
   test('does not configure when no API key is available', async () => {
     delete process.env.EXPO_PUBLIC_REVENUE_CAT_APP_STORE_API_KEY;
     delete process.env.EXPO_PUBLIC_REVENUE_CAT_PLAY_STORE_API_KEY;
@@ -218,6 +254,111 @@ describe('initiatePurchases', () => {
   });
 });
 
+describe('RevenueCat customer identity', () => {
+  test('clears persisted Premium and logs RevenueCat out on sign-out', async () => {
+    const mockStoreSetIsSubscribed = jest.requireMock('../store')
+      .__mockSetIsSubscribed as jest.Mock;
+
+    const reset = resetRevenueCatCustomer();
+
+    expect(mockStoreSetIsSubscribed).toHaveBeenCalledWith(false);
+    await reset;
+    expect(mockLogOut).toHaveBeenCalledTimes(1);
+  });
+
+  test('keeps Premium cleared when RevenueCat logout fails', async () => {
+    const mockStoreSetIsSubscribed = jest.requireMock('../store')
+      .__mockSetIsSubscribed as jest.Mock;
+    const warning = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    mockLogOut.mockRejectedValueOnce(new Error('SDK unavailable'));
+
+    await resetRevenueCatCustomer();
+
+    expect(mockStoreSetIsSubscribed).toHaveBeenCalledWith(false);
+    expect(warning).toHaveBeenCalled();
+    warning.mockRestore();
+  });
+
+  test('ignores an old login result when sign-out starts before it resolves', async () => {
+    mockGetOfferings.mockResolvedValue(makeOfferings());
+    await initiatePurchases(makeStoreCallbacks());
+
+    let resolveLogin!: (value: any) => void;
+    mockLogIn.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveLogin = resolve;
+        })
+    );
+    const setIsSubscribed = jest.fn();
+    const pendingLogin = identifyRevenueCatUser('angler-a', setIsSubscribed);
+    await Promise.resolve();
+
+    const reset = resetRevenueCatCustomer();
+    resolveLogin({
+      customerInfo: { entitlements: { active: { premium: {} } } },
+    });
+
+    await expect(pendingLogin).resolves.toBe(false);
+    await reset;
+    expect(setIsSubscribed.mock.calls).toEqual([[false]]);
+    expect(mockLogOut).toHaveBeenCalledTimes(1);
+  });
+
+  test('does not apply a pending restore after the account changes', async () => {
+    let resolveRestore!: (value: any) => void;
+    mockRestorePurchases.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveRestore = resolve;
+        })
+    );
+    const setIsSubscribed = jest.fn();
+    const pendingRestore = executeRestore(setIsSubscribed);
+    const reset = resetRevenueCatCustomer();
+
+    resolveRestore({ entitlements: { active: { premium: {} } } });
+
+    await expect(pendingRestore).resolves.toEqual({ success: false });
+    await reset;
+    expect(setIsSubscribed).not.toHaveBeenCalledWith(true);
+  });
+
+  test('does not carry the previous account entitlement into a new account', async () => {
+    mockGetOfferings.mockResolvedValue(makeOfferings());
+    await initiatePurchases(makeStoreCallbacks());
+
+    const setIsSubscribed = jest.fn();
+    mockLogIn.mockResolvedValueOnce({
+      customerInfo: { entitlements: { active: { premium: {} } } },
+    });
+
+    await expect(identifyRevenueCatUser('angler-a', setIsSubscribed)).resolves.toBe(true);
+    expect(setIsSubscribed.mock.calls).toEqual([[false], [true]]);
+
+    setIsSubscribed.mockClear();
+    let resolveSecondLogin!: (value: any) => void;
+    mockLogIn.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveSecondLogin = resolve;
+        })
+    );
+
+    const secondAccount = identifyRevenueCatUser('angler-b', setIsSubscribed);
+    expect(setIsSubscribed).toHaveBeenCalledWith(false);
+    expect(setIsSubscribed).not.toHaveBeenCalledWith(true);
+    await Promise.resolve();
+
+    resolveSecondLogin({
+      customerInfo: { entitlements: { active: {} } },
+    });
+    await expect(secondAccount).resolves.toBe(false);
+    expect(setIsSubscribed.mock.calls).toEqual([[false], [false]]);
+    expect(mockLogIn).toHaveBeenNthCalledWith(2, 'angler-b');
+  });
+});
+
 describe('loadOfferings', () => {
   test('stores offerings on success', async () => {
     const offerings = makeOfferings();
@@ -227,7 +368,7 @@ describe('loadOfferings', () => {
     expect(setOfferings).toHaveBeenCalledWith(offerings);
   });
 
-  test('BUG FIX: retries up to 3 times on failure', async () => {
+  test('retries after a transient failure', async () => {
     mockGetOfferings
       .mockRejectedValueOnce(new Error('cold start'))
       .mockRejectedValueOnce(new Error('still loading'))
@@ -279,6 +420,70 @@ describe('loadOfferings', () => {
 
     expect(mockGetOfferings).toHaveBeenCalledTimes(1);
     expect(setOfferings).toHaveBeenCalledTimes(1);
+  });
+
+  test('uses the first available offering when no current offering is configured', async () => {
+    const fallbackOffering = makeOfferings().current;
+    const offerings = { current: null, all: { default: fallbackOffering } };
+    mockGetOfferings.mockResolvedValue(offerings);
+    const setOfferings = jest.fn();
+
+    await expect(loadOfferings(setOfferings)).resolves.toBe(true);
+
+    expect(setOfferings).toHaveBeenCalledWith({
+      ...offerings,
+      current: fallbackOffering,
+    });
+  });
+
+  test('retries when the current offering has no subscription plans', async () => {
+    mockGetOfferings
+      .mockResolvedValueOnce({
+        current: {
+          availablePackages: [
+            { product: { productCategory: 'NON_SUBSCRIPTION' } },
+          ],
+        },
+      })
+      .mockResolvedValueOnce(makeOfferings());
+    const setOfferings = jest.fn();
+
+    const promise = loadOfferings(setOfferings);
+    await jest.advanceTimersByTimeAsync(500);
+    await expect(promise).resolves.toBe(true);
+
+    expect(mockGetOfferings).toHaveBeenCalledTimes(2);
+    expect(setOfferings).toHaveBeenCalledWith(makeOfferings());
+  });
+
+  test('reports unavailable plans after all offerings have no subscriptions', async () => {
+    mockGetOfferings.mockResolvedValue({
+      current: {
+        availablePackages: [
+          { product: { productCategory: 'NON_SUBSCRIPTION' } },
+        ],
+      },
+    });
+    const setOfferings = jest.fn();
+
+    const promise = loadOfferings(setOfferings);
+    await jest.advanceTimersByTimeAsync(18_000);
+    await expect(promise).resolves.toBe(false);
+
+    expect(mockGetOfferings).toHaveBeenCalledTimes(8);
+    expect(setOfferings).not.toHaveBeenCalled();
+  });
+
+  test('returns from a manual retry when the store request hangs', async () => {
+    mockGetOfferings.mockImplementation(() => new Promise(() => {}));
+    const setOfferings = jest.fn();
+
+    const promise = forceReloadOfferings(setOfferings);
+    await jest.advanceTimersByTimeAsync(50);
+    await jest.advanceTimersByTimeAsync(OFFERINGS_LOAD_TIMEOUT_MS);
+    await expect(promise).resolves.toBe(false);
+
+    expect(setOfferings).toHaveBeenCalledWith(null);
   });
 });
 
@@ -358,10 +563,10 @@ describe('executePurchase', () => {
     expect(mockPurchasePackage).toHaveBeenCalledWith({ identifier: 'test' });
     expect(result.success).toBe(true);
     expect(result.customerInfo).toBe(customerInfo);
+    expect(setIsSubscribed).toHaveBeenCalledWith(true);
   });
 
-  test('BUG FIX: always sets isSubscribed(true) after confirmed purchase even if entitlements lag', async () => {
-    // Simulate receipt processing delay — entitlements not active yet
+  test('does not unlock when the purchase completes but no entitlement is confirmed', async () => {
     mockPurchasePackage.mockResolvedValue({
       customerInfo: { entitlements: { active: {} } },
     });
@@ -369,12 +574,49 @@ describe('executePurchase', () => {
     const setIsSubscribed = jest.fn();
 
     const promise = executePurchase({ pkg: { identifier: 'test' }, setIsSubscribed });
-    // Advance through the 3 retry delays (3 × 2000ms)
     await jest.advanceTimersByTimeAsync(6000);
-    await promise;
+    const result = await promise;
 
-    // Even with no active entitlements after retries, should still unlock optimistically
+    expect(result).toMatchObject({ success: false, cancelled: false, pending: true });
+    expect(setIsSubscribed).toHaveBeenCalledWith(false);
+    expect(setIsSubscribed).not.toHaveBeenCalledWith(true);
+  });
+
+  test('grants access when the entitlement becomes active during receipt processing', async () => {
+    mockPurchasePackage.mockResolvedValue({
+      customerInfo: { entitlements: { active: {} } },
+    });
+    mockGetCustomerInfo
+      .mockResolvedValueOnce({ entitlements: { active: { pro: {} } } });
+    const setIsSubscribed = jest.fn();
+
+    const promise = executePurchase({ pkg: { identifier: 'test' }, setIsSubscribed });
+    await jest.advanceTimersByTimeAsync(2000);
+    const result = await promise;
+
+    expect(result.success).toBe(true);
     expect(setIsSubscribed).toHaveBeenCalledWith(true);
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  test('grants access when the server confirms an entitlement after local processing lags', async () => {
+    mockPurchasePackage.mockResolvedValue({
+      customerInfo: { entitlements: { active: {} } },
+    });
+    mockGetCustomerInfo.mockResolvedValue({ entitlements: { active: {} } });
+    (global.fetch as jest.Mock).mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({ hasAccess: true }),
+    });
+    const setIsSubscribed = jest.fn();
+
+    const promise = executePurchase({ pkg: { identifier: 'test' }, setIsSubscribed });
+    await jest.advanceTimersByTimeAsync(6000);
+    const result = await promise;
+
+    expect(result.success).toBe(true);
+    expect(setIsSubscribed).toHaveBeenCalledWith(true);
+    expect(global.fetch).toHaveBeenCalledTimes(1);
   });
 
   test('returns cancelled when user cancels', async () => {
@@ -406,12 +648,15 @@ describe('executeRestore', () => {
     expect(result.success).toBe(true);
     expect(result.customerInfo).toBe(customerInfo);
     expect(setIsSubscribed).toHaveBeenCalledWith(true);
+    expect(mockGetOfferings).not.toHaveBeenCalled();
   });
 
   test('returns success false when no active entitlements', async () => {
     mockRestorePurchases.mockResolvedValue({ entitlements: { active: {} } });
-    const result = await executeRestore(jest.fn());
+    const setIsSubscribed = jest.fn();
+    const result = await executeRestore(setIsSubscribed);
     expect(result.success).toBe(false);
+    expect(setIsSubscribed).toHaveBeenCalledWith(false);
   });
 
   test('handles errors gracefully', async () => {
@@ -429,13 +674,27 @@ describe('executeRestore', () => {
     expect(setIsSubscribed).toHaveBeenCalledWith(true);
   });
 
-  test('recognizes an active subscription even when no entitlement is returned', async () => {
+  test('does not unlock from an active subscription without a RevenueCat entitlement', async () => {
     mockRestorePurchases.mockResolvedValue({
       entitlements: { active: {} },
       activeSubscriptions: ['pro_monthly'],
     });
     const setIsSubscribed = jest.fn();
     const result = await executeRestore(setIsSubscribed);
+    expect(result.success).toBe(false);
+    expect(setIsSubscribed).toHaveBeenCalledWith(false);
+  });
+
+  test('grants access when the server confirms a restored entitlement', async () => {
+    mockRestorePurchases.mockResolvedValue({ entitlements: { active: {} } });
+    (global.fetch as jest.Mock).mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({ hasAccess: true }),
+    });
+    const setIsSubscribed = jest.fn();
+
+    const result = await executeRestore(setIsSubscribed);
+
     expect(result.success).toBe(true);
     expect(setIsSubscribed).toHaveBeenCalledWith(true);
   });

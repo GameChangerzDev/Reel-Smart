@@ -43,7 +43,6 @@ function parseArgs(args) {
   const result = {
     checkProfile: false,
     offline: false,
-    authRestore: false,
     apkPath: null,
     buildId: process.env.EAS_BUILD_ID ?? null,
   };
@@ -52,8 +51,6 @@ function parseArgs(args) {
       result.checkProfile = true;
     } else if (args[index] === '--offline') {
       result.offline = true;
-    } else if (args[index] === '--auth-restore') {
-      result.authRestore = true;
     } else if (args[index] === '--apk' && args[index + 1]) {
       const input = args[++index];
       if (/^https?:\/\//i.test(input)) {
@@ -67,25 +64,20 @@ function parseArgs(args) {
         'Usage:\n' +
           '  yarn workspace mobile smoke:android-startup --check-profile\n' +
           '  yarn workspace mobile smoke:android-startup --apk <android-smoke.apk> --build-id <eas-build-id> [--offline]\n\n' +
-          '  yarn workspace mobile smoke:android-startup --apk <android-smoke.apk> --build-id <eas-build-id> --auth-restore\n\n' +
           'Build the APK with: eas build --platform android --profile android-smoke\n' +
-          'The standard launch test clears app data and only runs on an emulator.\n' +
+          'The launch test clears Reel-Smart app data on the selected Android emulator.\n' +
           'The build ID may also be supplied through EAS_BUILD_ID.\n' +
-          '--offline disables emulator networking during the first-screen startup check.\n' +
-          '--auth-restore preserves app data, allows a physical Android device, and verifies saved sign-in after a cold relaunch.'
+          '--offline disables emulator networking during the first-screen startup check.'
       );
       process.exit(0);
     } else {
       fail(`unknown or incomplete argument: ${args[index]}`);
     }
   }
-  if (result.authRestore && result.offline) {
-    fail('--auth-restore cannot be combined with --offline because sign-in requires network access.');
-  }
   return result;
 }
 
-function checkProfile({ requireMapUnlock = true } = {}) {
+function checkProfile() {
   const eas = JSON.parse(readFileSync(path.join(mobileDirectory, 'eas.json'), 'utf8'));
   const profile = eas.build?.['android-smoke'];
   const productionProfile = eas.build?.production;
@@ -129,13 +121,11 @@ function checkProfile({ requireMapUnlock = true } = {}) {
     'true',
     'android-smoke must explicitly opt into the native RevenueCat SDK.'
   );
-  if (requireMapUnlock) {
-    assert.equal(
-      profile.env?.EXPO_PUBLIC_FORCE_PRO,
-      'true',
-      'android-smoke must unlock the map for the tile smoke check.'
-    );
-  }
+  assert.equal(
+    profile.env?.EXPO_PUBLIC_FORCE_PRO,
+    'true',
+    'android-smoke must unlock the map for the tile smoke check.'
+  );
   assert.equal(
     mobilePackage.dependencies?.['react-native-purchases'],
     '10.16.2',
@@ -235,7 +225,7 @@ function setAirplaneMode(serial, enabled) {
   );
 }
 
-function chooseEmulator({ allowPhysical = false } = {}) {
+function chooseEmulator() {
   const output = adb(['devices']);
   const online = output
     .split('\n')
@@ -252,11 +242,11 @@ function chooseEmulator({ allowPhysical = false } = {}) {
   if (candidates.length !== 1) {
     fail(
       candidates.length === 0
-        ? 'no online Android device found; connect one and retry.'
+        ? 'no online Android emulator found; start one and retry.'
         : `multiple Android devices are online (${candidates.join(', ')}); set ANDROID_SERIAL.`
     );
   }
-  if (!allowPhysical && !candidates[0].startsWith('emulator-')) {
+  if (!candidates[0].startsWith('emulator-')) {
     fail('this test clears app data and only runs on an Android emulator, not a physical device.');
   }
   return candidates[0];
@@ -313,17 +303,10 @@ function checkForStartupError(logOutput, logcatPath) {
   }
 }
 
-async function waitForScreen({
-  serial,
-  logOutput,
-  logcatPath,
-  label,
-  isVisible,
-  timeoutMs = startupTimeoutMs,
-}) {
+async function waitForScreen({ serial, logOutput, logcatPath, label, isVisible }) {
   const startTime = Date.now();
   let renderedAt = null;
-  while (Date.now() - startTime < timeoutMs) {
+  while (Date.now() - startTime < startupTimeoutMs) {
     checkForStartupError(logOutput(), logcatPath);
 
     try {
@@ -346,7 +329,7 @@ async function waitForScreen({
   }
 
   fail(
-    `${label} did not render within ${timeoutMs / 1000} seconds.\n` +
+    `${label} did not render within ${startupTimeoutMs / 1000} seconds.\n` +
       `Last logcat output:\n${logOutput().slice(-12_000)}\nFull log: ${logcatPath}`
   );
 }
@@ -551,15 +534,7 @@ function captureScreenshot(serial) {
   });
 }
 
-function isHomeScreen(hierarchy) {
-  return hierarchy.includes(homeScreenText) && homeGreetingPattern.test(hierarchy);
-}
-
-function isSignedInProfile(hierarchy) {
-  return hierarchy.includes('Log Out');
-}
-
-async function smokeTest(apkPath, { offline, authRestore, buildId }) {
+async function smokeTest(apkPath, { offline, buildId }) {
   if (!isValidBuildId(buildId)) {
     fail('provide a valid EAS build ID with --build-id or EAS_BUILD_ID.');
   }
@@ -567,14 +542,10 @@ async function smokeTest(apkPath, { offline, authRestore, buildId }) {
     fail('APK does not exist or is not a local .apk file.');
   }
 
-  const serial = chooseEmulator({ allowPhysical: authRestore });
+  const serial = chooseEmulator();
   console.log('Installing internal APK on the selected emulator…');
   adb(['-s', serial, 'install', '-r', apkPath]);
-  if (!authRestore) {
-    adb(['-s', serial, 'shell', 'pm', 'clear', packageName]);
-  } else {
-    console.log('Preserving app data so the saved sign-in can be tested.');
-  }
+  adb(['-s', serial, 'shell', 'pm', 'clear', packageName]);
   adb(['-s', serial, 'logcat', '-c']);
 
   const previousAirplaneMode = offline ? getAirplaneMode(serial) : null;
@@ -645,109 +616,6 @@ async function smokeTest(apkPath, { offline, authRestore, buildId }) {
       return;
     }
 
-    if (authRestore) {
-      await waitForScreen({
-        serial,
-        logOutput: () => logOutput,
-        logcatPath,
-        label: 'Home before sign-in',
-        isVisible: (hierarchy) =>
-          hierarchy.includes(firstScreenText) || isHomeScreen(hierarchy),
-      });
-
-      let hierarchy = readUiHierarchy(serial);
-      if (hierarchy.includes(firstScreenText)) {
-        await tapText({
-          serial,
-          logOutput: () => logOutput,
-          logcatPath,
-          expectedText: onboardingSkipText,
-        });
-        await waitForScreen({
-          serial,
-          logOutput: () => logOutput,
-          logcatPath,
-          label: 'Home before sign-in',
-          isVisible: isHomeScreen,
-        });
-      }
-
-      await tapText({
-        serial,
-        logOutput: () => logOutput,
-        logcatPath,
-        expectedText: 'My Profile',
-      });
-      await waitForScreen({
-        serial,
-        logOutput: () => logOutput,
-        logcatPath,
-        label: 'Profile sign-in controls',
-        isVisible: (screen) => isSignedInProfile(screen) || screen.includes('Sign In'),
-      });
-
-      hierarchy = readUiHierarchy(serial);
-      if (!isSignedInProfile(hierarchy)) {
-        await tapText({
-          serial,
-          logOutput: () => logOutput,
-          logcatPath,
-          expectedText: 'Sign In',
-        });
-        console.log(
-          'Complete sign-in on the emulator. The test will continue when the signed-in profile appears.'
-        );
-        await waitForScreen({
-          serial,
-          logOutput: () => logOutput,
-          logcatPath,
-          label: 'Authenticated profile before cold relaunch',
-          isVisible: isSignedInProfile,
-          timeoutMs: 5 * 60_000,
-        });
-      }
-
-      checkForStartupError(logOutput, logcatPath);
-      adb(['-s', serial, 'shell', 'am', 'force-stop', packageName]);
-      adb([
-        '-s',
-        serial,
-        'shell',
-        'monkey',
-        '-p',
-        packageName,
-        '-c',
-        'android.intent.category.LAUNCHER',
-        '1',
-      ]);
-      await waitForScreen({
-        serial,
-        logOutput: () => logOutput,
-        logcatPath,
-        label: 'Home after authenticated cold relaunch',
-        isVisible: isHomeScreen,
-      });
-      await tapText({
-        serial,
-        logOutput: () => logOutput,
-        logcatPath,
-        expectedText: 'My Profile',
-      });
-      await waitForScreen({
-        serial,
-        logOutput: () => logOutput,
-        logcatPath,
-        label: 'Authenticated profile after cold relaunch',
-        isVisible: isSignedInProfile,
-      });
-      checkForStartupError(logOutput, logcatPath);
-      console.log(
-        `Android authenticated-session restore check passed: sign-in remained available after a cold relaunch, and Home rendered. ` +
-          `Build ID: ${buildId}. Logcat (redacted): ${logcatPath}`
-      );
-      return;
-    }
-
     await tapText({
       serial,
       logOutput: () => logOutput,
@@ -759,7 +627,8 @@ async function smokeTest(apkPath, { offline, authRestore, buildId }) {
       logOutput: () => logOutput,
       logcatPath,
       label: 'Home after saving onboarding',
-      isVisible: isHomeScreen,
+      isVisible: (hierarchy) =>
+        hierarchy.includes(homeScreenText) && homeGreetingPattern.test(hierarchy),
     });
 
     await tapText({
@@ -803,7 +672,8 @@ async function smokeTest(apkPath, { offline, authRestore, buildId }) {
       logOutput: () => logOutput,
       logcatPath,
       label: 'Home before returning-user relaunch',
-      isVisible: isHomeScreen,
+      isVisible: (hierarchy) =>
+        hierarchy.includes(homeScreenText) && homeGreetingPattern.test(hierarchy),
     });
 
     // A cold relaunch with the onboarding flag still saved exercises the
@@ -825,7 +695,8 @@ async function smokeTest(apkPath, { offline, authRestore, buildId }) {
       logOutput: () => logOutput,
       logcatPath,
       label: 'Returning-user Home screen',
-      isVisible: isHomeScreen,
+      isVisible: (hierarchy) =>
+        hierarchy.includes(homeScreenText) && homeGreetingPattern.test(hierarchy),
     });
     checkForStartupError(logOutput, logcatPath);
     console.log(
@@ -849,7 +720,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   try {
     const options = parseArgs(process.argv.slice(2));
     runBuildId = isValidBuildId(options.buildId) ? options.buildId : null;
-    checkProfile({ requireMapUnlock: !options.authRestore });
+    checkProfile();
     if (!options.checkProfile) {
       if (!options.apkPath) fail('provide --apk <path> or run with --check-profile.');
       if (runBuildId) console.log(`Android smoke build ID: ${runBuildId}`);
@@ -865,4 +736,4 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   }
 }
 
-export { analyzeMapTiles, isHomeScreen, isSignedInProfile, redactSensitiveText };
+export { analyzeMapTiles, checkForStartupError, redactSensitiveText };

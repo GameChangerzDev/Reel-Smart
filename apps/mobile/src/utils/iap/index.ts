@@ -1,6 +1,7 @@
 export {
   useInAppPurchase,
   identifyRevenueCatUser,
+  resetRevenueCatCustomer,
   forceReloadOfferings,
   subscribeToOfferingsResult,
 } from './useInAppPurchase';

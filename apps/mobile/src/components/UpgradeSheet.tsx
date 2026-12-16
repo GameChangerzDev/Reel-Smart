@@ -25,7 +25,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Check, CreditCard, Crown, RefreshCw, Star, Wifi, X } from 'lucide-react-native';
 import { useInAppPurchase } from '@/utils/iap';
 import { useInAppPurchaseStore } from '@/utils/iap/store';
-import { subscribeToOfferingsResult } from '@/utils/iap/useInAppPurchase';
+import {
+  OFFERINGS_LOAD_TIMEOUT_MS,
+  subscribeToOfferingsResult,
+} from '@/utils/iap/useInAppPurchase';
 import { useAuthStore } from '@/utils/auth/store';
 import StripeUpgradeWebView from '@/components/StripeUpgradeWebView';
 
@@ -35,10 +38,6 @@ const teal = '#0D9488';
 const tealLight = '#2DD4BF';
 const gold = '#F59E0B';
 const SHEET_HEIGHT = Dimensions.get('window').height * 0.82;
-
-/** Max ms to wait for offerings — safety net. subscribeToOfferingsResult fires
- *  immediately when the retry loop completes, so this rarely triggers. */
-const OFFERINGS_WAIT_MS = 22_000;
 
 /** Find the annual package */
 function findAnnualPkg(packages: any[]) {
@@ -171,7 +170,7 @@ export default function UpgradeSheet({
       offeringsTimeoutRef.current = setTimeout(() => {
         offeringsTimeoutRef.current = null;
         setOfferingsState((prev) => (prev === 'ready' ? 'ready' : 'error'));
-      }, OFFERINGS_WAIT_MS);
+      }, OFFERINGS_LOAD_TIMEOUT_MS);
     }
   }, [visible, isReady, getAvailableSubscriptions, offeringsState]);
 
@@ -204,7 +203,7 @@ export default function UpgradeSheet({
       offeringsTimeoutRef.current = setTimeout(() => {
         offeringsTimeoutRef.current = null;
         setOfferingsState((prev) => (prev === 'ready' ? 'ready' : 'error'));
-      }, OFFERINGS_WAIT_MS);
+      }, OFFERINGS_LOAD_TIMEOUT_MS);
     }
 
     const unsub = subscribeToOfferingsResult((success) => {
@@ -238,7 +237,9 @@ export default function UpgradeSheet({
     }
     try {
       const loaded = await reloadOfferings();
-      setOfferingsState(loaded ? 'ready' : 'error');
+      if (!loaded) {
+        setOfferingsState('error');
+      }
     } catch {
       setOfferingsState('error');
     } finally {
@@ -285,6 +286,11 @@ export default function UpgradeSheet({
     if (result?.success) {
       onSuccess?.();
       onClose();
+    } else if (result?.pending) {
+      Alert.alert(
+        'Purchase Processing',
+        'The store completed your purchase, but RevenueCat is still confirming access. Premium will unlock after confirmation. Try Restore Purchases in a moment if access does not appear.'
+      );
     } else if (!result?.cancelled) {
       Alert.alert('Purchase Failed', 'Something went wrong. Please try again.');
     }
@@ -358,8 +364,8 @@ export default function UpgradeSheet({
         <View style={styles.errorCard}>
           <Text style={styles.errorText}>
             {Platform.OS === 'android'
-              ? 'Could not connect to Google Play Billing. Make sure Google Play is up to date.'
-              : 'Could not load subscription options. Check your connection and try again.'}
+              ? 'Google Play Billing is unavailable. Check your connection and make sure Google Play Services are up to date, then retry.'
+              : 'Subscription plans are temporarily unavailable. Check your connection and try again.'}
           </Text>
           <TouchableOpacity onPress={retryOfferings} disabled={isRetrying} style={styles.retryBtn}>
             {isRetrying ? (

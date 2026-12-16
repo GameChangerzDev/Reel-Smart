@@ -16,6 +16,7 @@
       "distribution": "internal",
       "env": {
         "EXPO_PUBLIC_APP_ENV": "PRODUCTION",
+        "EXPO_PUBLIC_APP_URL": "https://2d743295-3773-4c92-b5b5-ae822299d6d8-00-1iavxbl356agx.spock.replit.dev",
         "SENTRY_DISABLE_AUTO_UPLOAD": "true",
         "EXPO_USE_PRECOMPILED_MODULES": "0",
         "EXPO_PUBLIC_FORCE_PRO": "true",
@@ -75,11 +76,30 @@
     },
     "production": {
       "autoIncrement": true,
+      "environment": "production",
       "android": {
         "buildType": "app-bundle"
       },
       "env": {
         "EXPO_PUBLIC_APP_ENV": "PRODUCTION",
+        "EXPO_PUBLIC_FORCE_PRO": "false",
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true",
+        "EXPO_USE_PRECOMPILED_MODULES": "0",
+        "EXPO_PUBLIC_CREATE_ENV": "PRODUCTION"
+      }
+    },
+    "play-store-install": {
+      "extends": "production",
+      "distribution": "internal",
+      "autoIncrement": true,
+      "environment": "production",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_APP_ENV": "PRODUCTION",
+        "EXPO_PUBLIC_FORCE_PRO": "false",
+        "EXPO_PUBLIC_REVENUE_CAT_NATIVE_SDK": "true",
         "SENTRY_DISABLE_AUTO_UPLOAD": "true",
         "EXPO_USE_PRECOMPILED_MODULES": "0",
         "EXPO_PUBLIC_CREATE_ENV": "PRODUCTION"
@@ -94,6 +114,7 @@
       },
       "env": {
         "EXPO_PUBLIC_APP_ENV": "PRODUCTION",
+        "EXPO_PUBLIC_FORCE_PRO": "true",
         "EXPO_PUBLIC_REVENUE_CAT_NATIVE_SDK": "true",
         "SENTRY_DISABLE_AUTO_UPLOAD": "true",
         "EXPO_USE_PRECOMPILED_MODULES": "0",

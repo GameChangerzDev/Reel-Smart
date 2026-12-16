@@ -10,6 +10,7 @@
  */
 import * as SecureStore from 'expo-secure-store';
 import { useCallback, useEffect } from 'react';
+import { resetRevenueCatCustomer } from '../iap';
 import { authKey, type Auth, secureStoreOptions, useAuthModal, useAuthStore } from './store';
 
 interface UseAuthReturn {
@@ -63,6 +64,9 @@ export const useAuth = (): UseAuthReturn => {
   }, [open]);
 
   const signOut = useCallback(() => {
+    // Clear local Premium immediately and queue RevenueCat's anonymous identity
+    // before a later sign-in can identify another account.
+    void resetRevenueCatCustomer();
     setAuth(null);
     close();
   }, [close, setAuth]);
