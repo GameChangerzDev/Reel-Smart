@@ -11,6 +11,21 @@ const mobileRoot = path.resolve(__dirname, '..');
 const repositoryRoot = path.resolve(mobileRoot, '../..');
 const androidPackage = 'com.example.reelsmart';
 const mapsKey = 'maps-key-must-never-appear-in-errors';
+const appConfig = require('../app.config.js');
+
+test('Android App Links verify each production web host separately', () => {
+  const filters = appConfig.android.intentFilters.filter((filter) => filter.autoVerify);
+  const hosts = filters
+    .map((filter) => filter.data.find((entry) => entry.host)?.host)
+    .sort();
+
+  assert.deepEqual(hosts, ['login.reel-smart.com', 'reel-smart.com']);
+  for (const filter of filters) {
+    assert.ok(filter.data.some((entry) => entry.scheme === 'https'));
+    assert.ok(filter.data.some((entry) => entry.scheme === 'http'));
+    assert.deepEqual(filter.category.sort(), ['BROWSABLE', 'DEFAULT']);
+  }
+});
 
 test('accepts matching Android application IDs in build and submit profiles', () => {
   const easConfig = {
