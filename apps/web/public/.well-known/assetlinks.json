@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.createinc.a0d94811d4bed4c27812aa3eee4f367d1",
+      "sha256_cert_fingerprints": [
+        "48:62:BD:BB:63:96:D6:97:73:02:72:92:4E:D3:8D:AD:A7:AF:0A:2B:00:D0:EB:9B:4E:E5:DA:1F:9D:63:AC:3B"
+      ]
+    }
+  }
+]
