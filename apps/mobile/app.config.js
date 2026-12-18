@@ -101,15 +101,37 @@ module.exports = {
       // Billing — required by Google Play for in-app purchases
       'com.android.vending.BILLING',
     ],
-    // Deep-link intent filter so share links and auth callbacks open the app.
+    // Verified App Links for both production web hosts. Keep each host in its
+    // own filter so Android verifies each domain independently.
     intentFilters: [
       {
         action: 'VIEW',
         autoVerify: true,
         data: [
           {
+            scheme: 'http',
+          },
+          {
             scheme: 'https',
-            host: '*.reelsmartai.app',
+          },
+          {
+            host: 'reel-smart.com',
+          },
+        ],
+        category: ['BROWSABLE', 'DEFAULT'],
+      },
+      {
+        action: 'VIEW',
+        autoVerify: true,
+        data: [
+          {
+            scheme: 'http',
+          },
+          {
+            scheme: 'https',
+          },
+          {
+            host: 'login.reel-smart.com',
             pathPrefix: '/',
           },
         ],
