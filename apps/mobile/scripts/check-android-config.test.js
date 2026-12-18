@@ -27,6 +27,27 @@ test('Android App Links verify each production web host separately', () => {
   }
 });
 
+test('Digital Asset Links associates the Play-signed Android app with production domains', () => {
+  const assetLinksPath = path.join(
+    repositoryRoot,
+    'apps',
+    'web',
+    'public',
+    '.well-known',
+    'assetlinks.json'
+  );
+  const statements = JSON.parse(fs.readFileSync(assetLinksPath, 'utf8'));
+  const appStatement = statements.find(
+    (statement) => statement.target?.package_name === appConfig.android.package
+  );
+
+  assert.ok(appStatement, 'the Android app package is associated');
+  assert.ok(appStatement.relation.includes('delegate_permission/common.handle_all_urls'));
+  assert.deepEqual(appStatement.target.sha256_cert_fingerprints, [
+    '48:62:BD:BB:63:96:D6:97:73:02:72:92:4E:D3:8D:AD:A7:AF:0A:2B:00:D0:EB:9B:4E:E5:DA:1F:9D:63:AC:3B',
+  ]);
+});
+
 test('accepts matching Android application IDs in build and submit profiles', () => {
   const easConfig = {
     build: {
