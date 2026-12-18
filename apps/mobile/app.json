@@ -57,8 +57,29 @@
           "autoVerify": true,
           "data": [
             {
+              "scheme": "http"
+            },
+            {
               "scheme": "https",
-              "host": "*.reelsmartai.app",
+              "host": "reel-smart.com",
+              "pathPrefix": "/"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        },
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "http"
+            },
+            {
+              "scheme": "https",
+              "host": "login.reel-smart.com",
               "pathPrefix": "/"
             }
           ],
