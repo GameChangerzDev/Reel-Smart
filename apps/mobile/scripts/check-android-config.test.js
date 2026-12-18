@@ -44,6 +44,7 @@ test('Digital Asset Links associates the Play-signed Android app with production
   assert.ok(appStatement, 'the Android app package is associated');
   assert.ok(appStatement.relation.includes('delegate_permission/common.handle_all_urls'));
   assert.deepEqual(appStatement.target.sha256_cert_fingerprints, [
+    '07:73:01:88:6D:EB:5D:A4:72:10:E3:B7:83:77:16:10:B3:39:73:C8:F7:8E:EC:0C:50:03:05:7D:FB:2E:07:29',
     '48:62:BD:BB:63:96:D6:97:73:02:72:92:4E:D3:8D:AD:A7:AF:0A:2B:00:D0:EB:9B:4E:E5:DA:1F:9D:63:AC:3B',
   ]);
 });
