@@ -12,6 +12,7 @@ import {
   Alert,
   AppState,
   AppStateStatus,
+  AccessibilityInfo,
 } from 'react-native';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -37,12 +38,11 @@ import {
 import { getLocation } from '@/utils/useLocation';
 import { useTheme } from '@/utils/useTheme';
 import CoralBackground from '@/components/CoralBackground';
+import ReelSmartAnimatedMark from '@/components/ReelSmartAnimatedMark';
 import { useAuthStore } from '@/utils/auth/store';
 import { authFetch } from '@/utils/auth/getSession';
 
 const UNDERWATER_BG = `${process.env.EXPO_PUBLIC_APP_URL}/anything-uploads/67fc405a-0bd4-4a2a-b166-9ea82c079619.jpg`;
-const LOGO_URL =
-  `${process.env.EXPO_PUBLIC_APP_URL}/anything-uploads/c789abd7-4473-4c8d-932f-f572f6c755b8.jpg`;
 const PRO_BADGE_URL =
   `${process.env.EXPO_PUBLIC_APP_URL}/anything-uploads/259f7140-6eba-462a-ac06-4668a8cd8a95.png`;
 
@@ -179,6 +179,7 @@ export default function HomeScreen() {
   const [catches, setCatches] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [weatherError, setWeatherError] = useState('');
+  const [reduceMotion, setReduceMotion] = useState<boolean | null>(null);
 
   // ── Throttle: track last successful weather fetch timestamp ──
   // Prevents redundant fetches when focus + AppState fire close together
@@ -191,36 +192,45 @@ export default function HomeScreen() {
   const glowAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    Animated.loop(
+    let mounted = true;
+    AccessibilityInfo.isReduceMotionEnabled().then((enabled) => {
+      if (mounted) setReduceMotion(enabled);
+    });
+    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduceMotion);
+    return () => {
+      mounted = false;
+      subscription.remove();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (reduceMotion !== false) {
+      glowAnim.setValue(0);
+      return;
+    }
+    const pulse = Animated.loop(
       Animated.sequence([
         Animated.timing(glowAnim, {
           toValue: 1,
-          duration: 1800,
+          duration: 2400,
           useNativeDriver: true,
         }),
         Animated.timing(glowAnim, {
           toValue: 0,
-          duration: 1800,
+          duration: 2400,
           useNativeDriver: true,
         }),
       ])
-    ).start();
-  }, [glowAnim]);
-
-  const glowOpacity = glowAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0.25, 0.7],
-  });
-  const glowScale = glowAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [1, 1.25],
-  });
+    );
+    pulse.start();
+    return () => pulse.stop();
+  }, [glowAnim, reduceMotion]);
 
   // ── Ripple animations — only on iOS; too many concurrent loops on Android ──
   const rippleAnims = useRef(RIPPLE_CONFIGS.map(() => new Animated.Value(0))).current;
 
   useEffect(() => {
-    if (Platform.OS === 'android') return;
+    if (Platform.OS === 'android' || reduceMotion !== false) return;
     const timers: ReturnType<typeof setTimeout>[] = [];
     rippleAnims.forEach((anim, i) => {
       const { delay, duration } = RIPPLE_CONFIGS[i];
@@ -239,7 +249,7 @@ export default function HomeScreen() {
       timers.forEach(clearTimeout);
       rippleAnims.forEach((a) => a.stopAnimation());
     };
-  }, [rippleAnims]);
+  }, [rippleAnims, reduceMotion]);
 
   // ── Weather + location fetch — extracted as a callback so AppState and
   //    focus events can trigger it without remounting the component.
@@ -548,57 +558,26 @@ export default function HomeScreen() {
               marginBottom: 16,
             }}
           >
-            {/* Outer slow pulse */}
+            {/* Soft teal light keeps the animated mark grounded in the existing home ring. */}
             <Animated.View
               style={{
                 position: 'absolute',
-                width: 110,
-                height: 110,
-                borderRadius: 55,
+                width: 82,
+                height: 82,
+                borderRadius: 41,
                 backgroundColor: '#2DD4BF',
-                opacity: glowAnim.interpolate({ inputRange: [0, 1], outputRange: [0.05, 0.18] }),
+                opacity: glowAnim.interpolate({ inputRange: [0, 1], outputRange: [0.025, 0.09] }),
                 transform: [
-                  { scale: glowAnim.interpolate({ inputRange: [0, 1], outputRange: [1, 1.4] }) },
+                  { scale: glowAnim.interpolate({ inputRange: [0, 1], outputRange: [1, 1.12] }) },
                 ],
-              }}
-            />
-            {/* Inner glow core */}
-            <Animated.View
-              style={{
-                position: 'absolute',
-                width: 90,
-                height: 90,
-                borderRadius: 45,
-                backgroundColor: '#2DD4BF',
-                opacity: glowOpacity,
-                transform: [{ scale: glowScale }],
                 shadowColor: '#2DD4BF',
                 shadowOffset: { width: 0, height: 0 },
-                shadowOpacity: 1,
-                shadowRadius: 20,
-                elevation: 12,
+                shadowOpacity: 0.7,
+                shadowRadius: 18,
+                elevation: 8,
               }}
             />
-            {/* Frosted porthole disc */}
-            <View
-              style={{
-                width: 88,
-                height: 88,
-                borderRadius: 44,
-                backgroundColor: isDark ? 'rgba(4, 11, 28, 0.50)' : 'rgba(100,20,10,0.35)',
-                borderWidth: 1.5,
-                borderColor: 'rgba(45, 212, 191, 0.38)',
-                alignItems: 'center',
-                justifyContent: 'center',
-                overflow: 'hidden',
-              }}
-            >
-              <Image
-                source={{ uri: LOGO_URL }}
-                style={{ width: 68, height: 68, backgroundColor: 'transparent' }}
-                contentFit="contain"
-              />
-            </View>
+            <ReelSmartAnimatedMark size={96} reduceMotion={reduceMotion !== false} />
           </View>
           <Text style={[styles.greeting, { color: colors.text }]}>{greeting} 🎣</Text>
           <Text style={[styles.subGreeting, { color: colors.textSub }]}>

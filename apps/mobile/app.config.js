@@ -1,14 +1,19 @@
 /** @type {import('@expo/config').ExpoConfig} */
+const isDevelopmentVariant = process.env.APP_VARIANT === 'development';
+const productionAndroidPackage = 'com.createinc.a0d94811d4bed4c27812aa3eee4f367d1';
+const productionScheme = 'reelsmartapp.0d94811d-4bed-4c27-812a-a3eee4f367d1';
+const googleMapsApiKey = process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY?.trim();
+
 module.exports = {
-  name: 'Reel-Smart',
+  name: isDevelopmentVariant ? 'Reel-Smart Dev' : 'Reel-Smart',
   slug: 'reel-smart',
   version: '1.1.0',
   orientation: 'portrait',
   // Keep this aligned with the owner of extra.eas.projectId.
   owner: 'reelsmart',
-  // scheme must match app.json — used for deep-link auth callbacks.
-  // Without this, auth redirects back to the app fail on real devices.
-  scheme: 'reelsmartapp.0d94811d-4bed-4c27-812a-a3eee4f367d1',
+  // Keep the production scheme aligned with app.json; the development variant
+  // uses a separate scheme so its callbacks cannot open the Play app.
+  scheme: isDevelopmentVariant ? `${productionScheme}-dev` : productionScheme,
   icon: './assets/images/icon.png',
   userInterfaceStyle: 'automatic',
   newArchEnabled: true,
@@ -58,11 +63,12 @@ module.exports = {
   },
   android: {
     // Android package names must follow Java naming rules — no hyphens allowed.
-    package: 'com.createinc.a0d94811d4bed4c27812aa3eee4f367d1',
-    // Increment versionCode for every Play Store build upload.
-    // versionCode 3 was the FOREGROUND_SERVICE_LOCATION removal build — 4 ensures
-    // the next bundle is accepted and reflects the cleaned-up permission set.
-    versionCode: 78,
+    package: isDevelopmentVariant
+      ? `${productionAndroidPackage}.dev`
+      : productionAndroidPackage,
+    // Play currently has version code 80; the next production upload must be 81.
+    // The development package is separate and does not use Play's version sequence.
+    versionCode: isDevelopmentVariant ? 1 : 81,
     adaptiveIcon: {
       foregroundImage: './assets/images/adaptive-icon-foreground.png',
       // Use a solid brand colour so the icon looks great on any launcher shape.
@@ -79,11 +85,12 @@ module.exports = {
       // Location — freshwater / saltwater detection, fishing spot map
       'android.permission.ACCESS_COARSE_LOCATION',
       'android.permission.ACCESS_FINE_LOCATION',
-      // Storage — read/write photos from the catch log
+      // Storage — legacy fallback for Android 12 and below
       'android.permission.READ_EXTERNAL_STORAGE',
       'android.permission.WRITE_EXTERNAL_STORAGE',
-      // Media access on Android 13+ (replaces READ_EXTERNAL_STORAGE for images)
-      'android.permission.READ_MEDIA_IMAGES',
+      // READ_MEDIA_IMAGES and READ_MEDIA_VIDEO intentionally omitted & blocked:
+      // Android 13+ uses the system Photo Picker via expo-image-picker without
+      // broad media storage permissions (Google Play Photo & Video policy).
       // Background location — needed for continuous GPS tracking while fishing
       // (catch GPS tagging, fishing map updates, nearby species refresh).
       // Uses expo-task-manager background task approach, NOT a foreground service.
@@ -95,15 +102,19 @@ module.exports = {
       // would be flagged by Google Play as an undeclared or excess permission.
       // FOREGROUND_SERVICE_LOCATION intentionally omitted — not a core feature;
       // Google Play requires explicit policy justification for typed foreground services.
-      // READ_MEDIA_VIDEO intentionally omitted — app only handles catch photos, not video
       // Internet — all API calls, RevenueCat, etc.
       'android.permission.INTERNET',
       // Billing — required by Google Play for in-app purchases
       'com.android.vending.BILLING',
     ],
+    blockedPermissions: [
+      'android.permission.READ_MEDIA_IMAGES',
+      'android.permission.READ_MEDIA_VIDEO',
+    ],
     // Verified App Links for both production web hosts. Keep each host in its
-    // own filter so Android verifies each domain independently.
-    intentFilters: [
+    // own filter so Android verifies each domain independently. Development
+    // builds omit these filters so they cannot claim the Play app's domains.
+    intentFilters: isDevelopmentVariant ? [] : [
       {
         action: 'VIEW',
         autoVerify: true,
@@ -149,7 +160,7 @@ module.exports = {
     ],
     config: {
       googleMaps: {
-        apiKey: process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY,
+        apiKey: googleMapsApiKey,
       },
     },
   },
@@ -166,7 +177,7 @@ module.exports = {
         image: './assets/images/splash-icon.png',
         imageWidth: 200,
         resizeMode: 'contain',
-        backgroundColor: '#FFFFFF',
+        backgroundColor: '#F1F7F6',
       },
     ],
     // expo-audio removed: not imported anywhere in the app.

@@ -4,9 +4,6 @@ import { Image } from 'expo-image';
 
 export const UNDERWATER_BG =
   `${process.env.EXPO_PUBLIC_APP_URL}/anything-uploads/67fc405a-0bd4-4a2a-b166-9ea82c079619.jpg`;
-export const LOGO_URL =
-  `${process.env.EXPO_PUBLIC_APP_URL}/anything-uploads/c789abd7-4473-4c8d-932f-f572f6c755b8.jpg`;
-
 // Shared color palette
 export const theme = {
   primary: '#0A1628',

@@ -42,8 +42,7 @@ export const ONBOARDING_KEY = 'reel_smart_onboarding_done';
 
 const { width: SW } = Dimensions.get('window');
 
-const LOGO_URL =
-  `${process.env.EXPO_PUBLIC_APP_URL}/anything-uploads/c789abd7-4473-4c8d-932f-f572f6c755b8.jpg`;
+const LOGO_SOURCE = require('../../assets/images/brand/reel-smart-transparent.png');
 const UNDERWATER_BG = `${process.env.EXPO_PUBLIC_APP_URL}/anything-uploads/67fc405a-0bd4-4a2a-b166-9ea82c079619.jpg`;
 const PRO_BADGE_URL =
   `${process.env.EXPO_PUBLIC_APP_URL}/anything-uploads/259f7140-6eba-462a-ac06-4668a8cd8a95.png`;
@@ -99,7 +98,7 @@ function WelcomeMockup({ tint }: { tint: string }) {
           overflow: 'hidden',
         }}
       >
-        <Image source={{ uri: LOGO_URL }} style={{ width: 80, height: 80 }} contentFit="contain" />
+        <Image source={LOGO_SOURCE} style={{ width: 80, height: 80 }} contentFit="contain" />
       </Animated.View>
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
         {['🎣', '🐟', '🌊', '⚡', '🗺️'].map((e, i) => (

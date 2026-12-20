@@ -417,7 +417,7 @@ export default function CatchesScreen() {
           setEditError('Allow camera access to take a replacement catch photo.');
           return;
         }
-      } else {
+      } else if (Platform.OS !== 'android') {
         const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
         if (permission.status !== 'granted') {
           setEditError('Allow photo library access to replace this catch photo.');

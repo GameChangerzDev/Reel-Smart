@@ -2,8 +2,7 @@ import React from 'react';
 import { View, Platform } from 'react-native';
 import { Image } from 'expo-image';
 
-const LOGO_URL =
-  `${process.env.EXPO_PUBLIC_APP_URL}/anything-uploads/c789abd7-4473-4c8d-932f-f572f6c755b8.jpg`;
+const LOGO_SOURCE = require('../../assets/images/brand/reel-smart-transparent.png');
 
 interface Props {
   /** Diameter of the frosted disc that the logo sits inside. Default 64. */
@@ -69,7 +68,7 @@ export default function LogoBadge({ size = 64 }: Props) {
         }}
       >
         <Image
-          source={{ uri: LOGO_URL }}
+          source={LOGO_SOURCE}
           style={{ width: logoSize, height: logoSize }}
           contentFit="contain"
         />

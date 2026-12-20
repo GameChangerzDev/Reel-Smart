@@ -8,6 +8,7 @@ const test = require('node:test');
 const mobileRoot = path.resolve(__dirname, '..');
 const repositoryRoot = path.resolve(mobileRoot, '../..');
 const expoCli = path.join(repositoryRoot, 'node_modules', 'expo', 'bin', 'cli');
+const mapsTestKey = 'test-google-maps-key-not-a-credential';
 
 function copyFixtureFiles(fixtureRoot) {
   for (const file of ['app.config.js', 'app.json', 'package.json', 'proguard-rules.pro']) {
@@ -29,7 +30,7 @@ function assertGeneratedImage(filePath, imageName) {
 }
 
 test(
-  'Android prebuild includes the launcher, adaptive icon, and splash images',
+  'Android prebuild includes app images and the configured Google Maps API key',
   { timeout: 300_000 },
   (t) => {
     const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'reel-smart-android-image-prebuild-'));
@@ -43,7 +44,12 @@ test(
       {
         cwd: fixtureRoot,
         encoding: 'utf8',
-        env: { ...process.env, CI: '1' },
+        env: {
+          ...process.env,
+          APP_VARIANT: 'production',
+          CI: '1',
+          EXPO_PUBLIC_GOOGLE_MAPS_API_KEY: mapsTestKey,
+        },
         maxBuffer: 10 * 1024 * 1024,
         timeout: 300_000,
       },
@@ -77,6 +83,26 @@ test(
     assertGeneratedImage(
       path.join(resources, 'drawable-mdpi', 'splashscreen_logo.png'),
       'Splash image',
+    );
+
+    const manifestPath = path.join(
+      fixtureRoot,
+      'android',
+      'app',
+      'src',
+      'main',
+      'AndroidManifest.xml',
+    );
+    const manifest = fs.readFileSync(manifestPath, 'utf8');
+    assert.match(
+      manifest,
+      /android:name="com\.google\.android\.geo\.API_KEY"/,
+      'Google Maps API key metadata is missing from the Android manifest',
+    );
+    assert.match(
+      manifest,
+      new RegExp(`android:value="${mapsTestKey}"`),
+      'Android manifest does not contain the configured Google Maps API key',
     );
   },
 );

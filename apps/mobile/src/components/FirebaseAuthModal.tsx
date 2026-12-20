@@ -19,8 +19,7 @@ import { identifyRevenueCatUser, useInAppPurchaseStore } from '@/utils/iap';
 
 const TEAL = '#2DD4BF';
 const BG = '#040B1C';
-const LOGO_URL =
-  `${process.env.EXPO_PUBLIC_APP_URL}/anything-uploads/c789abd7-4473-4c8d-932f-f572f6c755b8.jpg`;
+const LOGO_SOURCE = require('../../assets/images/brand/reel-smart-transparent.png');
 
 type Step = 'email' | 'code';
 
@@ -136,7 +135,7 @@ export default function FirebaseAuthModal() {
             <Text style={{ color: '#fff', fontSize: 24, lineHeight: 26 }}>×</Text>
           </TouchableOpacity>
 
-          <Image source={{ uri: LOGO_URL }} style={{ width: 76, height: 76 }} contentFit="contain" />
+          <Image source={LOGO_SOURCE} style={{ width: 76, height: 76 }} contentFit="contain" />
           <Text
             style={{
               marginTop: 20,

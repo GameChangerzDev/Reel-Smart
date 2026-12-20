@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" role="img" aria-labelledby="title">
+  <title id="title">Reel-Smart fish and sonar mark, light version</title>
+  <circle cx="160" cy="160" r="145" fill="none" stroke="#78C9C3" stroke-width="9" stroke-dasharray="790 122" transform="rotate(-48 160 160)"/>
+  <path d="M36 207c42-27 81-31 124-9 37 19 76 18 120-7" fill="none" stroke="#2DD4BF" stroke-width="10" stroke-linecap="round"/>
+  <path d="M53 236c35-17 66-18 101-2 36 17 74 16 110-2" fill="none" stroke="#78C9C3" stroke-width="5" stroke-linecap="round"/>
+  <path d="M107 203c-11-21-13-46-3-73 8-21 23-40 43-57-6 22 0 35 15 43 13-20 34-33 61-38-11 17-12 32-2 45 13-7 27-8 44-3-12 12-18 25-20 40-2 29-27 54-62 62-27 6-53 0-76-19z" fill="#EAF5F4"/>
+  <path d="M116 152c16 12 34 15 52 10 25-7 43-25 51-50-2 27-14 50-35 65-22 16-48 20-75 12" fill="none" stroke="#0B3442" stroke-width="9" stroke-linecap="round"/>
+  <path d="M115 135l-27-22 9 38zM246 113l27-17-11 34z" fill="#EAF5F4"/>
+  <circle cx="219" cy="101" r="6" fill="#2DD4BF"/>
+  <path d="M124 170c20-3 37 1 53 13-21 8-39 6-57-5z" fill="#78C9C3"/>
+</svg>

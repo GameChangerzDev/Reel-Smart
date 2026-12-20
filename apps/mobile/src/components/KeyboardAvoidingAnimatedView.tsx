@@ -73,9 +73,12 @@ const KeyboardAvoidingAnimatedView = forwardRef<Animated.View, KeyboardAvoidingA
 
   const animatedStyle = useAnimatedStyle(() => {
     if (behavior === 'height') {
+      if (initialHeight.value <= 0 || bottomHeight.value <= 0) {
+        return {};
+      }
       return {
-        height: initialHeight.value - bottomHeight.value,
-        flex: bottomHeight.value > 0 ? 0 : (null as never),
+        height: Math.max(initialHeight.value - bottomHeight.value, 0),
+        flex: 0,
       };
     }
     if (behavior === 'padding') {
@@ -94,8 +97,8 @@ const KeyboardAvoidingAnimatedView = forwardRef<Animated.View, KeyboardAvoidingA
     const layout = event.nativeEvent.layout;
     animatedViewRef.current = layout;
 
-    // initial height before keybaord appears
-    if (initialHeight.value === 0) {
+    // initial height before keyboard appears
+    if (layout.height > 0 && bottomHeight.value === 0) {
       initialHeight.value = layout.height;
     }
 

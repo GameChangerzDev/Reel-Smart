@@ -12,6 +12,18 @@
         "EXPO_USE_PRECOMPILED_MODULES": "0"
       }
     },
+    "development-android": {
+      "extends": "development",
+      "environment": "development",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "APP_VARIANT": "development",
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true",
+        "EXPO_USE_PRECOMPILED_MODULES": "0"
+      }
+    },
     "preview": {
       "distribution": "internal",
       "env": {

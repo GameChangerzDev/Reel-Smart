@@ -11,7 +11,23 @@ const mobileRoot = path.resolve(__dirname, '..');
 const repositoryRoot = path.resolve(mobileRoot, '../..');
 const androidPackage = 'com.example.reelsmart';
 const mapsKey = 'maps-key-must-never-appear-in-errors';
-const appConfig = require('../app.config.js');
+
+function loadAppConfig(env) {
+  const result = spawnSync(
+    process.execPath,
+    ['-e', 'process.stdout.write(JSON.stringify(require("./app.config.js")))'],
+    {
+      cwd: mobileRoot,
+      encoding: 'utf8',
+      env: { ...process.env, ...env },
+    }
+  );
+
+  assert.equal(result.status, 0, result.stderr);
+  return JSON.parse(result.stdout);
+}
+
+const appConfig = loadAppConfig({ APP_VARIANT: 'production' });
 
 test('Android App Links verify each production web host separately', () => {
   const filters = appConfig.android.intentFilters.filter((filter) => filter.autoVerify);
@@ -25,6 +41,38 @@ test('Android App Links verify each production web host separately', () => {
     assert.ok(filter.data.some((entry) => entry.scheme === 'http'));
     assert.deepEqual(filter.category.sort(), ['BROWSABLE', 'DEFAULT']);
   }
+});
+
+test('production Android build increments beyond the version already on Play', () => {
+  const staticConfig = JSON.parse(
+    fs.readFileSync(path.join(mobileRoot, 'app.json'), 'utf8'),
+  );
+
+  assert.equal(appConfig.android.versionCode, 81);
+  assert.equal(staticConfig.expo.android.versionCode, appConfig.android.versionCode);
+});
+
+test('Android config omits and blocks broad media storage permissions in favor of the system photo picker', () => {
+  const permissions = appConfig.android.permissions ?? [];
+  const blocked = appConfig.android.blockedPermissions ?? [];
+
+  assert.equal(permissions.includes('android.permission.READ_MEDIA_IMAGES'), false);
+  assert.equal(permissions.includes('android.permission.READ_MEDIA_VIDEO'), false);
+  assert.equal(blocked.includes('android.permission.READ_MEDIA_IMAGES'), true);
+  assert.equal(blocked.includes('android.permission.READ_MEDIA_VIDEO'), true);
+});
+
+test('Android development variant installs beside Play without claiming production links', () => {
+  const developmentConfig = loadAppConfig({ APP_VARIANT: 'development' });
+  const easConfig = JSON.parse(fs.readFileSync(path.join(mobileRoot, 'eas.json'), 'utf8'));
+
+  assert.equal(developmentConfig.name, 'Reel-Smart Dev');
+  assert.equal(developmentConfig.android.package, `${appConfig.android.package}.dev`);
+  assert.equal(developmentConfig.android.versionCode, 1);
+  assert.notEqual(developmentConfig.scheme, appConfig.scheme);
+  assert.deepEqual(developmentConfig.android.intentFilters, []);
+  assert.equal(easConfig.build['development-android'].extends, 'development');
+  assert.equal(easConfig.build['development-android'].env.APP_VARIANT, 'development');
 });
 
 test('Digital Asset Links associates the Play-signed Android app with production domains', () => {
@@ -79,6 +127,87 @@ test('accepts application IDs inherited by build and submit profiles', () => {
   assert.doesNotThrow(() => validateEasAndroidApplicationIds(easConfig, androidPackage));
 });
 
+test('validates the selected development build without comparing Play submission IDs', () => {
+  const easConfig = {
+    build: {
+      'development-android': {
+        android: { applicationId: `${androidPackage}.dev` },
+      },
+    },
+    submit: {
+      production: { android: { applicationId: androidPackage } },
+    },
+  };
+
+  assert.doesNotThrow(() =>
+    validateEasAndroidApplicationIds(
+      easConfig,
+      `${androidPackage}.dev`,
+      'development-android',
+      false
+    )
+  );
+  assert.throws(
+    () => validateEasAndroidApplicationIds(easConfig, `${androidPackage}.dev`),
+    /submit profile "production"/
+  );
+});
+
+test('selected production build still validates its Play submission profile', () => {
+  const easConfig = {
+    build: { production: {} },
+    submit: {
+      production: { android: { applicationId: 'com.example.wrong' } },
+    },
+  };
+
+  assert.throws(
+    () => validateEasAndroidApplicationIds(easConfig, androidPackage, 'production'),
+    /submit profile "production"/
+  );
+});
+
+test('development EAS profile resolves the isolated package and keeps the Maps key hidden', () => {
+  const result = spawnSync(process.execPath, ['scripts/check-android-config.js'], {
+    cwd: mobileRoot,
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      APP_VARIANT: 'development',
+      EAS_BUILD_PROFILE: 'development-android',
+      EXPO_PUBLIC_GOOGLE_MAPS_API_KEY: mapsKey,
+    },
+  });
+  const output = `${result.stdout ?? ''}${result.stderr ?? ''}`;
+
+  assert.equal(result.status, 0, output);
+  assert.match(output, /Android package: com\.createinc\.a0d94811d4bed4c27812aa3eee4f367d1\.dev/);
+  assert.match(output, /Google Maps API key: configured \(value hidden\)/);
+  assert.doesNotMatch(output, new RegExp(mapsKey));
+});
+
+test('Android build configuration fails closed when the Maps key is missing', () => {
+  const result = spawnSync(process.execPath, ['scripts/check-android-config.js'], {
+    cwd: mobileRoot,
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      APP_VARIANT: 'production',
+      EAS_BUILD_PLATFORM: 'android',
+      EAS_BUILD_PROFILE: 'production',
+      EXPO_PUBLIC_GOOGLE_MAPS_API_KEY: '',
+    },
+  });
+  const output = `${result.stdout ?? ''}${result.stderr ?? ''}`;
+
+  assert.equal(result.status, 1, output);
+  assert.match(
+    output,
+    /Android build configuration check failed: EXPO_PUBLIC_GOOGLE_MAPS_API_KEY is not configured\./,
+  );
+  assert.doesNotMatch(output, new RegExp(mapsKey));
+});
+
 for (const sectionName of ['build', 'submit']) {
   test(`identifies a mismatched ${sectionName} profile without exposing the Maps key`, () => {
     const profileName = `${sectionName}-release`;
@@ -112,6 +241,179 @@ test('reports the profile whose inherited Android application ID mismatches', ()
     () => validateEasAndroidApplicationIds(easConfig, androidPackage),
     /build profile "production"/
   );
+});
+
+test('rejects malformed EAS configuration and section shapes without exposing secrets', () => {
+  for (const malformedConfig of [null, [], 'invalid', 42]) {
+    assert.throws(
+      () => validateEasAndroidApplicationIds(malformedConfig, androidPackage),
+      /EAS configuration must be an object\./
+    );
+  }
+
+  for (const sectionName of ['build', 'submit']) {
+    for (const malformedSection of [null, [], 'invalid', 42]) {
+      const easConfig = {
+        googleMapsApiKey: mapsKey,
+        [sectionName]: malformedSection,
+      };
+      assert.throws(
+        () => validateEasAndroidApplicationIds(easConfig, androidPackage),
+        (error) => {
+          assert.match(error.message, new RegExp(`EAS ${sectionName} section must be an object\\.`));
+          assert.doesNotMatch(error.message, new RegExp(mapsKey));
+          return true;
+        }
+      );
+    }
+  }
+});
+
+for (const sectionName of ['build', 'submit']) {
+  test(`rejects malformed ${sectionName} profile objects and invalid extends without exposing secrets`, () => {
+    for (const malformedProfile of [null, [], 'invalid', 123, true]) {
+      const easConfig = {
+        googleMapsApiKey: mapsKey,
+        [sectionName]: {
+          production: malformedProfile,
+        },
+      };
+      assert.throws(
+        () => validateEasAndroidApplicationIds(easConfig, androidPackage),
+        (error) => {
+          assert.match(error.message, new RegExp(`EAS ${sectionName} profile "production" is invalid\\.`));
+          assert.doesNotMatch(error.message, new RegExp(mapsKey));
+          return true;
+        }
+      );
+    }
+
+    for (const malformedEnv of [null, [], 'invalid', 123]) {
+      const easConfig = {
+        [sectionName]: {
+          production: { env: malformedEnv },
+        },
+      };
+      assert.throws(
+        () => validateEasAndroidApplicationIds(easConfig, androidPackage),
+        new RegExp(`EAS ${sectionName} profile "production" has invalid "env" settings\\.`)
+      );
+    }
+
+    for (const invalidExtends of [null, '', '   ', 123, []]) {
+      const easConfig = {
+        [sectionName]: {
+          production: { extends: invalidExtends },
+        },
+      };
+      assert.throws(
+        () => validateEasAndroidApplicationIds(easConfig, androidPackage),
+        new RegExp(`EAS ${sectionName} profile "production" has an invalid "extends" value\\.`)
+      );
+    }
+
+    assert.throws(
+      () =>
+        validateEasAndroidApplicationIds(
+          { [sectionName]: { production: { extends: 'missing' } } },
+          androidPackage
+        ),
+      new RegExp(`EAS ${sectionName} profile "production" extends unknown profile "missing"\\.`)
+    );
+
+    assert.throws(
+      () =>
+        validateEasAndroidApplicationIds(
+          {
+            [sectionName]: {
+              alpha: { extends: 'beta' },
+              beta: { extends: 'alpha' },
+            },
+          },
+          androidPackage
+        ),
+      new RegExp(`EAS ${sectionName} profile inheritance contains a cycle`)
+    );
+  });
+
+  test(`rejects malformed Android settings and invalid applicationId values in ${sectionName} profiles`, () => {
+    for (const malformedAndroid of [null, [], 'com.example.reelsmart', 123, true]) {
+      const easConfig = {
+        [sectionName]: {
+          release: {
+            env: { EXPO_PUBLIC_GOOGLE_MAPS_API_KEY: mapsKey },
+            android: malformedAndroid,
+          },
+        },
+      };
+      assert.throws(
+        () => validateEasAndroidApplicationIds(easConfig, androidPackage),
+        (error) => {
+          assert.match(
+            error.message,
+            new RegExp(`EAS ${sectionName} profile "release" has invalid "android" settings\\.`)
+          );
+          assert.doesNotMatch(error.message, new RegExp(mapsKey));
+          return true;
+        }
+      );
+    }
+
+    for (const invalidAppId of [
+      undefined,
+      null,
+      123,
+      true,
+      [],
+      { secret: mapsKey },
+      '',
+      '   ',
+      'singleword',
+      'com.example..bad',
+      '123.example.app',
+      ` ${androidPackage} `,
+      mapsKey,
+    ]) {
+      const easConfig = {
+        [sectionName]: {
+          release: {
+            env: { EXPO_PUBLIC_GOOGLE_MAPS_API_KEY: mapsKey },
+            android: { applicationId: invalidAppId },
+          },
+        },
+      };
+      assert.throws(
+        () => validateEasAndroidApplicationIds(easConfig, androidPackage),
+        (error) => {
+          assert.match(
+            error.message,
+            new RegExp(
+              `EAS ${sectionName} profile "release" has an invalid Android "applicationId" value\\.`
+            )
+          );
+          assert.doesNotMatch(error.message, new RegExp(mapsKey));
+          return true;
+        }
+      );
+    }
+  });
+}
+
+test('rejects missing selected build profiles and invalid resolved Android package names', () => {
+  assert.throws(
+    () => validateEasAndroidApplicationIds({ build: {} }, androidPackage, 'production'),
+    /EAS build profile "production" is missing\./
+  );
+  assert.throws(
+    () => validateEasAndroidApplicationIds({}, androidPackage, 'production'),
+    /EAS build profile "production" is missing\./
+  );
+  for (const invalidPackage of [undefined, null, '', 'invalid', 'com.example..bad']) {
+    assert.throws(
+      () => validateEasAndroidApplicationIds({ build: { production: {} } }, invalidPackage),
+      /resolved Expo Android package is missing or invalid\./
+    );
+  }
 });
 
 test('configured EAS pre-install hook rejects mismatched Android IDs before compilation', (t) => {
@@ -173,6 +475,8 @@ test('configured EAS pre-install hook rejects mismatched Android IDs before comp
     env: {
       ...process.env,
       PATH: `${shimRoot}${path.delimiter}${process.env.PATH}`,
+      APP_VARIANT: 'production',
+      EAS_BUILD_PROFILE: '',
       EXPO_PUBLIC_GOOGLE_MAPS_API_KEY: mapsKey,
     },
   });
