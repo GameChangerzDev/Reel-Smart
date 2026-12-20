@@ -8018,17 +8018,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"expo-contacts@npm:~57.0.9":
-  version: 57.0.9
-  resolution: "expo-contacts@npm:57.0.9"
-  peerDependencies:
-    expo: "*"
-    react: "*"
-    react-native: "*"
-  checksum: 10c0/f1e956ed0087c25c1af2e2696fa97f6e2c5ec986f76b24c7ccc98acd4bca7195b5d174a90bb5963e10b30121abc5376919a1500d014e930d55c0da5a02cb28a8
-  languageName: node
-  linkType: hard
-
 "expo-dev-client@npm:~57.0.22":
   version: 57.0.22
   resolution: "expo-dev-client@npm:57.0.22"
@@ -11750,7 +11739,6 @@ __metadata:
     expo-camera: "npm:~57.0.6"
     expo-clipboard: "npm:~57.0.2"
     expo-constants: "npm:~57.0.25"
-    expo-contacts: "npm:~57.0.9"
     expo-dev-client: "npm:~57.0.22"
     expo-device: "npm:~57.0.2"
     expo-document-picker: "npm:~57.0.3"
