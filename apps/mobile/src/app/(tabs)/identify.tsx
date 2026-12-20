@@ -1,0 +1,1223 @@
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import {
+  View,
+  Text,
+  ScrollView,
+  TouchableOpacity,
+  ActivityIndicator,
+  Alert,
+  StyleSheet,
+  AppState,
+  AppStateStatus,
+} from 'react-native';
+import { Image } from 'expo-image';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Camera, Upload, MapPin, Fish, Ruler, Weight, RefreshCw } from 'lucide-react-native';
+import useUpload from '@/utils/useUpload';
+import { getLocation } from '@/utils/useLocation';
+import {
+  launchImageLibraryAsync,
+  launchCameraAsync,
+  requestCameraPermissionsAsync,
+} from 'expo-image-picker';
+import { useInAppPurchase } from '@/utils/iap';
+import { useSettings } from '@/utils/useSettings';
+import { useAuth } from '@/utils/auth/useAuth';
+import { authFetch } from '@/utils/auth/getSession';
+import UpgradeSheet from '@/components/UpgradeSheet';
+import { useInAppReview } from '@/utils/useInAppReview';
+
+const UNDERWATER_BG = `${process.env.EXPO_PUBLIC_APP_URL}/anything-uploads/67fc405a-0bd4-4a2a-b166-9ea82c079619.jpg`;
+const PRO_BADGE_URL =
+  `${process.env.EXPO_PUBLIC_APP_URL}/anything-uploads/259f7140-6eba-462a-ac06-4668a8cd8a95.png`;
+const tealLight = '#2DD4BF';
+const _cardBg = 'rgba(8, 20, 45, 0.68)';
+const cardBorder = 'rgba(45, 212, 191, 0.28)';
+
+export default function IdentifyScreen() {
+  const insets = useSafeAreaInsets();
+  const { auth, signIn } = useAuth();
+  const [location, setLocation] = useState<any>(null);
+  const [upload, { loading: _uploading }] = useUpload();
+  const [identifying, setIdentifying] = useState(false);
+  const [result, setResult] = useState<any>(null);
+  const [image, setImage] = useState<string | null>(null);
+  // The CDN URL returned after uploading — needed for deferred saves
+  const [uploadedUrl, setUploadedUrl] = useState<string | null>(null);
+  // Track whether this catch was actually saved to the log
+  const [catchSaved, setCatchSaved] = useState(false);
+  const { isSubscribed } = useInAppPurchase();
+  const { getSetting } = useSettings();
+  const [showUpgrade, setShowUpgrade] = useState(false);
+  const { maybeRequestReview } = useInAppReview();
+
+  // ── Nearby Species state ──────────────────────────────────────────────────
+  const [nearbySpecies, setNearbySpecies] = useState<any[]>([]);
+  const [nearbyLoading, setNearbyLoading] = useState(false);
+  const [nearbyError, setNearbyError] = useState('');
+  const [nearbyWaterType, setNearbyWaterType] = useState<string>('');
+  const nearbyFetchedForRef = useRef<string>(''); // tracks lat,lng key to avoid re-fetch
+
+  const appStateRef = useRef<AppStateStatus>(AppState.currentState);
+
+  // ── Location fetch ────────────────────────────────────────────────────────
+  const fetchLocation = useCallback(async () => {
+    try {
+      const { location: loc } = await getLocation();
+      if (loc) setLocation(loc);
+    } catch (e) {
+      console.error('[identify] fetchLocation error:', e);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchLocation();
+  }, [fetchLocation]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (nextState: AppStateStatus) => {
+      if (appStateRef.current.match(/inactive|background/) && nextState === 'active') {
+        // Always re-fetch on foreground — Android needs this after tab switches
+        // or app re-opens to avoid stale / missing location state.
+        fetchLocation();
+      }
+      appStateRef.current = nextState;
+    });
+    return () => subscription.remove();
+  }, [fetchLocation]);
+
+  // ── Nearby Species fetch — triggered when location arrives ────────────────
+  // Debounced with a coords key so we only fetch once per distinct location.
+  // Fetch runs for both subscribed and free users — the list is useful to all.
+  const fetchNearbySpecies = useCallback(async (lat: number, lng: number) => {
+    const key = `${lat.toFixed(2)},${lng.toFixed(2)}`;
+    if (nearbyFetchedForRef.current === key) return; // already fetched for this location
+    nearbyFetchedForRef.current = key;
+
+    setNearbyLoading(true);
+    setNearbyError('');
+    try {
+      const res = await fetch(
+        `${process.env.EXPO_PUBLIC_APP_URL}/api/nearby-species?lat=${lat}&lng=${lng}`
+      );
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(
+          [data?.error, data?.detail].filter(Boolean).join(' ') || `HTTP ${res.status}`
+        );
+      }
+      if (data.error) throw new Error(data.error);
+      setNearbySpecies(Array.isArray(data.species) ? data.species : []);
+      setNearbyWaterType(data.waterType ?? '');
+    } catch (err) {
+      console.error('[identify] fetchNearbySpecies error:', err);
+      setNearbyError(
+        err instanceof Error ? err.message : 'Nearby species could not be loaded.'
+      );
+      nearbyFetchedForRef.current = ''; // allow retry
+    } finally {
+      setNearbyLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (location?.coords?.latitude && location?.coords?.longitude) {
+      fetchNearbySpecies(location.coords.latitude, location.coords.longitude);
+    }
+  }, [location, fetchNearbySpecies]);
+
+  const pickImage = async () => {
+    try {
+      const res = await launchImageLibraryAsync({
+        mediaTypes: ['images'] as any,
+        allowsEditing: true,
+        quality: 0.8,
+      });
+      if (!res.canceled) handleIdentification(res.assets[0]);
+    } catch (err) {
+      console.error('[identify] pickImage error:', err);
+      Alert.alert('Error', 'Could not open photo library. Please try again.');
+    }
+  };
+
+  const takePhoto = async () => {
+    try {
+      const { status } = await requestCameraPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert(
+          'Camera Access Needed',
+          'Please enable camera access in your device Settings to take a photo of your catch.',
+          [{ text: 'OK' }]
+        );
+        return;
+      }
+      const res = await launchCameraAsync({
+        mediaTypes: ['images'] as any,
+        allowsEditing: true,
+        quality: 0.8,
+      });
+      if (!res.canceled) handleIdentification(res.assets[0]);
+    } catch (err) {
+      console.error('[identify] takePhoto error:', err);
+      Alert.alert('Error', 'Could not open camera. Please try again.');
+    }
+  };
+
+  // Helper that calls /api/catches and returns true on success
+  const saveCatch = async (data: any, imageUrl: string): Promise<boolean> => {
+    // Require sign-in before saving
+    if (!auth?.user?.id) {
+      Alert.alert(
+        'Sign In Required',
+        'Create a free account to save your catches to your personal log.',
+        [
+          { text: 'Not Now', style: 'cancel' },
+          { text: 'Sign In', onPress: () => signIn() },
+        ]
+      );
+      return false;
+    }
+    try {
+      const response = await authFetch(`${process.env.EXPO_PUBLIC_APP_URL}/api/catches`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          user_id: auth.user.id,
+          species: data.species,
+          estimated_length_in: data.estimated_length_in,
+          estimated_weight_lb: data.estimated_weight_lb,
+          latitude: location?.coords?.latitude,
+          longitude: location?.coords?.longitude,
+          water_type: data.water_type,
+          image_url: imageUrl,
+        }),
+      });
+      return response.ok;
+    } catch (err) {
+      console.error('Failed to save catch:', err);
+      return false;
+    }
+  };
+
+  const handleIdentification = async (asset: any) => {
+    setImage(asset.uri ?? null);
+    setIdentifying(true);
+    setResult(null);
+    setCatchSaved(false);
+    setUploadedUrl(null);
+    try {
+      const uploadResult = await upload({ reactNativeAsset: asset });
+      if ('error' in uploadResult) throw new Error(uploadResult.error);
+      // Narrow the URL type — uploadResult.url is string | undefined, but
+      // we've already thrown on error so it should be defined here.
+      const url: string = uploadResult.url ?? '';
+      if (!url) throw new Error('Upload returned no URL');
+      // Persist the CDN URL so deferred saves (e.g. "Save Now" button) can use it
+      setUploadedUrl(url);
+      // ── Identify with timeout (iOS can silently drop long-running fetches) ──
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 55_000);
+      let response: Response;
+      try {
+        response = await fetch(`${process.env.EXPO_PUBLIC_APP_URL}/api/identify-fish`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            imageUrl: url,
+            latitude: location?.coords?.latitude,
+            longitude: location?.coords?.longitude,
+          }),
+          signal: controller.signal,
+        });
+      } finally {
+        clearTimeout(timeoutId);
+      }
+      if (!response.ok) {
+        const payload = await response.json().catch(() => null);
+        throw new Error(
+          payload?.error ?? `Fish identification failed (HTTP ${response.status}).`
+        );
+      }
+      const data = await response.json();
+      setResult(data);
+
+      // 🎣 Positive interaction — fish successfully identified
+      maybeRequestReview();
+
+      const autoSave = getSetting('autoSave');
+
+      if (autoSave) {
+        const saved = await saveCatch(data, url);
+        setCatchSaved(saved);
+        // 🎣 Positive interaction — catch saved to log
+        if (saved) maybeRequestReview();
+      } else {
+        Alert.alert(
+          'Save This Catch?',
+          `Auto-Save is turned off in Settings. Would you like to save "${data.species}" to your catch log?`,
+          [
+            { text: 'Skip', style: 'cancel', onPress: () => setCatchSaved(false) },
+            {
+              text: 'Save Catch',
+              onPress: async () => {
+                const saved = await saveCatch(data, url);
+                setCatchSaved(saved);
+                // 🎣 Positive interaction — catch saved to log
+                if (saved) maybeRequestReview();
+              },
+            },
+          ]
+        );
+      }
+    } catch (err) {
+      const isTimeout = err instanceof Error && err.name === 'AbortError';
+      Alert.alert(
+        isTimeout ? 'Taking Too Long' : 'Error',
+        isTimeout
+          ? 'Fish identification timed out. Try a clearer photo with better lighting, or check your connection.'
+        : err instanceof Error
+          ? err.message
+          : 'Something went wrong identifying your catch. Please try again.'
+      );
+      console.error('[identify] handleIdentification error:', err);
+    } finally {
+      setIdentifying(false);
+    }
+  };
+
+  const isSalt = result?.water_type === 'Saltwater';
+
+  // ProGate card — shown instead of camera/upload buttons when not subscribed
+  const ProGate = () => (
+    <View style={{ alignItems: 'center', paddingVertical: 8, paddingHorizontal: 4 }}>
+      <Image
+        source={{ uri: PRO_BADGE_URL }}
+        style={{ width: 64, height: 64, marginBottom: 14 }}
+        contentFit="contain"
+      />
+      {/* "Reel-Smart Pro" gold pill capsule */}
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 7,
+          backgroundColor: 'rgba(245,158,11,0.18)',
+          borderRadius: 999,
+          paddingHorizontal: 16,
+          paddingVertical: 7,
+          borderWidth: 1.5,
+          borderColor: 'rgba(245,158,11,0.7)',
+          marginBottom: 8,
+          shadowColor: '#F59E0B',
+          shadowOffset: { width: 0, height: 0 },
+          shadowOpacity: 0.4,
+          shadowRadius: 10,
+          elevation: 6,
+        }}
+      >
+        <Image
+          source={{ uri: PRO_BADGE_URL }}
+          style={{ width: 18, height: 18 }}
+          contentFit="contain"
+        />
+        <Text
+          style={{
+            fontSize: 15,
+            fontWeight: '900',
+            color: '#F59E0B',
+            letterSpacing: 0.5,
+            textShadowColor: 'rgba(245,158,11,0.55)',
+            textShadowOffset: { width: 0, height: 0 },
+            textShadowRadius: 8,
+          }}
+        >
+          Reel-Smart Pro
+        </Text>
+      </View>
+      <Text
+        style={{
+          fontSize: 14,
+          fontWeight: '700',
+          color: 'rgba(255,255,255,0.75)',
+          marginBottom: 10,
+        }}
+      >
+        AI Fish Identifier
+      </Text>
+      <Text
+        style={{
+          fontSize: 13,
+          color: 'rgba(255,255,255,0.5)',
+          textAlign: 'center',
+          lineHeight: 20,
+          marginBottom: 20,
+          paddingHorizontal: 8,
+        }}
+      >
+        Upgrade to Reel-Smart Pro to identify any fish with AI — species, size, weight, and
+        freshwater vs saltwater detection.
+      </Text>
+      {/* Monthly / Annual plan toggle preview */}
+      <View style={{ flexDirection: 'row', gap: 8, marginBottom: 16, width: '100%' }}>
+        {[
+          { label: 'Monthly', sub: 'Flexible' },
+          { label: 'Annual', sub: 'Best value' },
+        ].map((plan) => (
+          <View
+            key={plan.label}
+            style={{
+              flex: 1,
+              backgroundColor:
+                plan.label === 'Annual' ? 'rgba(245,158,11,0.15)' : 'rgba(255,255,255,0.06)',
+              borderRadius: 10,
+              padding: 10,
+              borderWidth: 1,
+              borderColor:
+                plan.label === 'Annual' ? 'rgba(245,158,11,0.5)' : 'rgba(45,212,191,0.2)',
+              alignItems: 'center',
+            }}
+          >
+            <Text
+              style={{
+                fontSize: 13,
+                fontWeight: '700',
+                color: plan.label === 'Annual' ? '#FCD34D' : '#fff',
+              }}
+            >
+              {plan.label}
+            </Text>
+            <Text style={{ fontSize: 10, color: 'rgba(255,255,255,0.4)', marginTop: 2 }}>
+              {plan.sub}
+            </Text>
+          </View>
+        ))}
+      </View>
+      <TouchableOpacity
+        onPress={() => setShowUpgrade(true)}
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 10,
+          backgroundColor: 'rgba(245,158,11,0.18)',
+          borderRadius: 999,
+          paddingHorizontal: 28,
+          paddingVertical: 14,
+          borderWidth: 1.5,
+          borderColor: 'rgba(245,158,11,0.7)',
+          shadowColor: '#F59E0B',
+          shadowOffset: { width: 0, height: 4 },
+          shadowOpacity: 0.35,
+          shadowRadius: 12,
+          elevation: 6,
+          width: '100%',
+          justifyContent: 'center',
+        }}
+      >
+        <Image
+          source={{ uri: PRO_BADGE_URL }}
+          style={{ width: 22, height: 22 }}
+          contentFit="contain"
+        />
+        <Text style={{ color: '#FCD34D', fontWeight: '900', fontSize: 15, letterSpacing: 0.3 }}>
+          Choose Your Plan
+        </Text>
+      </TouchableOpacity>
+    </View>
+  );
+
+  return (
+    <View style={styles.bg}>
+      <Image
+        source={{ uri: UNDERWATER_BG }}
+        style={StyleSheet.absoluteFill}
+        contentFit="cover"
+        cachePolicy="memory-disk"
+        pointerEvents="none"
+      />
+      <View style={[StyleSheet.absoluteFill, styles.overlay]} pointerEvents="none" />
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
+      >
+        {/* Header */}
+        <View
+          style={{
+            paddingTop: insets.top + 20,
+            paddingHorizontal: 20,
+            paddingBottom: 24,
+            alignItems: 'center',
+          }}
+        >
+          {/* Reel-Smart Pro header pill — shown when subscribed */}
+          {isSubscribed && (
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 7,
+                backgroundColor: 'rgba(245,158,11,0.15)',
+                borderRadius: 999,
+                paddingHorizontal: 14,
+                paddingVertical: 6,
+                borderWidth: 1.5,
+                borderColor: 'rgba(245,158,11,0.65)',
+                marginBottom: 10,
+                shadowColor: '#F59E0B',
+                shadowOffset: { width: 0, height: 0 },
+                shadowOpacity: 0.55,
+                shadowRadius: 14,
+                elevation: 8,
+              }}
+            >
+              <Image
+                source={{ uri: PRO_BADGE_URL }}
+                style={{ width: 16, height: 16 }}
+                contentFit="contain"
+              />
+              <Text
+                style={{
+                  fontSize: 13,
+                  fontWeight: '900',
+                  color: '#FCD34D',
+                  letterSpacing: 0.4,
+                  textShadowColor: 'rgba(245,158,11,0.6)',
+                  textShadowOffset: { width: 0, height: 0 },
+                  textShadowRadius: 8,
+                }}
+              >
+                Reel-Smart Pro
+              </Text>
+            </View>
+          )}
+          {/* Title */}
+          <Text style={styles.pageTitle}>AI Fish Identifier</Text>
+          <Text style={styles.pageSub}>Freshwater &amp; saltwater · US measurements</Text>
+          {location && (
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                marginTop: 10,
+                backgroundColor: 'rgba(255,255,255,0.1)',
+                borderRadius: 999,
+                paddingHorizontal: 12,
+                paddingVertical: 5,
+                borderWidth: 1,
+                borderColor: cardBorder,
+              }}
+            >
+              <MapPin size={11} color="#34D399" />
+              <Text style={{ color: 'rgba(165,243,252,0.85)', fontSize: 11, marginLeft: 5 }}>
+                {location.coords.latitude.toFixed(4)}, {location.coords.longitude.toFixed(4)}
+              </Text>
+            </View>
+          )}
+        </View>
+
+        {/* Upload zone */}
+        <View style={{ marginHorizontal: 16, marginTop: 4 }}>
+          <View
+            style={[
+              styles.card,
+              { alignItems: 'center', padding: 24 },
+              !isSubscribed
+                ? {
+                    borderColor: 'rgba(245,158,11,0.45)',
+                    shadowColor: '#F59E0B',
+                    shadowOffset: { width: 0, height: 0 },
+                    shadowOpacity: 0.45,
+                    shadowRadius: 14,
+                    elevation: 10,
+                  }
+                : {
+                    borderColor: 'rgba(245,158,11,0.5)',
+                    shadowColor: '#F59E0B',
+                    shadowOffset: { width: 0, height: 0 },
+                    shadowOpacity: 0.4,
+                    shadowRadius: 18,
+                    elevation: 12,
+                  },
+            ]}
+          >
+            {!isSubscribed ? (
+              <ProGate />
+            ) : (
+              <>
+                {image ? (
+                  <View style={{ width: '100%', marginBottom: 16, position: 'relative' }}>
+                    <Image
+                      source={{ uri: image }}
+                      style={{ width: '100%', height: 220, borderRadius: 12 }}
+                      contentFit="cover"
+                    />
+                    {!identifying && (
+                      <TouchableOpacity
+                        onPress={() => {
+                          setImage(null);
+                          setResult(null);
+                        }}
+                        style={{
+                          position: 'absolute',
+                          top: 8,
+                          right: 8,
+                          backgroundColor: 'rgba(0,0,0,0.65)',
+                          borderRadius: 999,
+                          paddingHorizontal: 12,
+                          paddingVertical: 6,
+                        }}
+                      >
+                        <Text style={{ color: '#FFF', fontSize: 12, fontWeight: '600' }}>
+                          New Photo
+                        </Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                ) : (
+                  <>
+                    <View
+                      style={{
+                        width: 80,
+                        height: 80,
+                        backgroundColor: 'rgba(13,148,136,0.25)',
+                        borderRadius: 40,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        borderWidth: 2,
+                        borderColor: cardBorder,
+                        marginBottom: 16,
+                      }}
+                    >
+                      <Fish size={38} color={tealLight} />
+                    </View>
+                    <Text
+                      style={{ fontSize: 18, fontWeight: '800', color: '#FFF', marginBottom: 8 }}
+                    >
+                      Identify Your Catch
+                    </Text>
+                    <Text
+                      style={{
+                        fontSize: 13,
+                        color: 'rgba(255,255,255,0.55)',
+                        textAlign: 'center',
+                        lineHeight: 20,
+                        marginBottom: 8,
+                      }}
+                    >
+                      Take or upload a clear photo of your fish — we'll identify the species,
+                      estimate length in inches, weight in lbs, and detect freshwater or saltwater
+                      origin.
+                    </Text>
+                  </>
+                )}
+                {identifying && (
+                  <ActivityIndicator
+                    size="large"
+                    color={tealLight}
+                    style={{ marginVertical: 12 }}
+                  />
+                )}
+                {identifying && (
+                  <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: 13, marginBottom: 16 }}>
+                    Analyzing with AI...
+                  </Text>
+                )}
+                <View style={{ flexDirection: 'row', gap: 12, width: '100%' }}>
+                  <TouchableOpacity
+                    onPress={takePhoto}
+                    disabled={identifying}
+                    style={{
+                      flex: 1,
+                      backgroundColor: 'rgba(13,148,136,0.5)',
+                      paddingVertical: 14,
+                      borderRadius: 999,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      borderWidth: 1,
+                      borderColor: cardBorder,
+                      opacity: identifying ? 0.5 : 1,
+                    }}
+                  >
+                    <Camera size={18} color="#FFF" />
+                    <Text style={{ color: '#FFF', fontWeight: '700', marginLeft: 8, fontSize: 15 }}>
+                      Camera
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={pickImage}
+                    disabled={identifying}
+                    style={{
+                      flex: 1,
+                      backgroundColor: 'rgba(255,255,255,0.12)',
+                      paddingVertical: 14,
+                      borderRadius: 999,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      borderWidth: 1,
+                      borderColor: cardBorder,
+                      opacity: identifying ? 0.5 : 1,
+                    }}
+                  >
+                    <Upload size={18} color={tealLight} />
+                    <Text
+                      style={{ color: tealLight, fontWeight: '700', marginLeft: 8, fontSize: 15 }}
+                    >
+                      Upload
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </>
+            )}
+          </View>
+        </View>
+
+        {/* Result — only shown when subscribed */}
+        {isSubscribed && result && (
+          <View style={{ marginHorizontal: 16, marginTop: 20 }}>
+            <Text style={styles.sectionLabel}>Identification Result</Text>
+            <View style={styles.card}>
+              {/* Species header */}
+              <View
+                style={{
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                  alignItems: 'flex-start',
+                  marginBottom: 10,
+                }}
+              >
+                <View style={{ flex: 1, marginRight: 12 }}>
+                  <Text
+                    style={{
+                      fontSize: 11,
+                      color: tealLight,
+                      fontWeight: '700',
+                      textTransform: 'uppercase',
+                      letterSpacing: 0.5,
+                      marginBottom: 4,
+                    }}
+                  >
+                    Species Identified
+                  </Text>
+                  <Text style={{ fontSize: 26, fontWeight: '800', color: '#FFF' }}>
+                    {result.species}
+                  </Text>
+                  {result.scientific_name ? (
+                    <Text
+                      style={{
+                        fontSize: 13,
+                        color: 'rgba(165,243,252,0.65)',
+                        fontStyle: 'italic',
+                        marginTop: 2,
+                      }}
+                    >
+                      {result.scientific_name}
+                    </Text>
+                  ) : null}
+                </View>
+                <View style={{ alignItems: 'flex-end', gap: 6 }}>
+                  <View
+                    style={{
+                      backgroundColor: isSalt ? 'rgba(37,99,235,0.3)' : 'rgba(5,150,105,0.3)',
+                      borderRadius: 999,
+                      paddingHorizontal: 12,
+                      paddingVertical: 5,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      borderWidth: 1,
+                      borderColor: isSalt ? 'rgba(59,130,246,0.4)' : 'rgba(52,211,153,0.4)',
+                    }}
+                  >
+                    <View
+                      style={{
+                        width: 7,
+                        height: 7,
+                        borderRadius: 4,
+                        backgroundColor: isSalt ? '#38BDF8' : '#34D399',
+                        marginRight: 6,
+                      }}
+                    />
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        fontWeight: '700',
+                        color: isSalt ? '#38BDF8' : '#34D399',
+                      }}
+                    >
+                      {result.water_type}
+                    </Text>
+                  </View>
+                  {result.confidence ? (
+                    <View
+                      style={{
+                        borderRadius: 999,
+                        paddingHorizontal: 10,
+                        paddingVertical: 3,
+                        borderWidth: 1,
+                        backgroundColor:
+                          result.confidence === 'high'
+                            ? 'rgba(52,211,153,0.2)'
+                            : result.confidence === 'medium'
+                              ? 'rgba(252,211,77,0.2)'
+                              : 'rgba(248,113,113,0.2)',
+                        borderColor:
+                          result.confidence === 'high'
+                            ? 'rgba(52,211,153,0.4)'
+                            : result.confidence === 'medium'
+                              ? 'rgba(252,211,77,0.4)'
+                              : 'rgba(248,113,113,0.4)',
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 10,
+                          fontWeight: '700',
+                          color:
+                            result.confidence === 'high'
+                              ? '#34D399'
+                              : result.confidence === 'medium'
+                                ? '#FCD34D'
+                                : '#F87171',
+                        }}
+                      >
+                        {result.confidence === 'high'
+                          ? '✓ High Confidence'
+                          : result.confidence === 'medium'
+                            ? '~ Medium'
+                            : '? Low'}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
+              </View>
+
+              {/* Google Vision badge */}
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  marginBottom: 14,
+                  backgroundColor: result.vision_matched
+                    ? 'rgba(66,133,244,0.18)'
+                    : 'rgba(255,255,255,0.07)',
+                  borderRadius: 8,
+                  paddingHorizontal: 10,
+                  paddingVertical: 6,
+                  borderWidth: 1,
+                  borderColor: result.vision_matched ? 'rgba(66,133,244,0.35)' : cardBorder,
+                  alignSelf: 'flex-start',
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: 11,
+                    color: result.vision_matched ? '#93C5FD' : 'rgba(255,255,255,0.5)',
+                    fontWeight: '600',
+                  }}
+                >
+                  {result.vision_matched
+                    ? '🔍 Google Vision + AI confirmed'
+                    : '🤖 AI visual analysis only'}
+                </Text>
+              </View>
+
+              {/* Size tiles */}
+              <View style={{ flexDirection: 'row', gap: 12, marginBottom: 16 }}>
+                {[
+                  {
+                    icon: <Ruler size={18} color={tealLight} />,
+                    label: 'Est. Length',
+                    value: `${result.estimated_length_in}"`,
+                  },
+                  {
+                    icon: <Weight size={18} color={tealLight} />,
+                    label: 'Est. Weight',
+                    value: `${result.estimated_weight_lb} lbs`,
+                  },
+                ].map((tile) => (
+                  <View
+                    key={tile.label}
+                    style={{
+                      flex: 1,
+                      backgroundColor: 'rgba(255,255,255,0.07)',
+                      borderRadius: 12,
+                      padding: 14,
+                      borderWidth: 1,
+                      borderColor: cardBorder,
+                    }}
+                  >
+                    {tile.icon}
+                    <Text
+                      style={{
+                        fontSize: 9,
+                        color: tealLight,
+                        fontWeight: '700',
+                        marginTop: 8,
+                        textTransform: 'uppercase',
+                      }}
+                    >
+                      {tile.label}
+                    </Text>
+                    <Text style={{ fontSize: 22, fontWeight: '800', color: '#FFF', marginTop: 2 }}>
+                      {tile.value}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+
+              {/* Key features spotted */}
+              {result.key_features_visible?.length > 0 ? (
+                <View
+                  style={{
+                    borderTopWidth: 1,
+                    borderColor: cardBorder,
+                    paddingTop: 14,
+                    marginBottom: 14,
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 10,
+                      color: tealLight,
+                      fontWeight: '700',
+                      textTransform: 'uppercase',
+                      letterSpacing: 0.5,
+                      marginBottom: 8,
+                    }}
+                  >
+                    Key Features Spotted
+                  </Text>
+                  {(result.key_features_visible as string[]).map((feature, i) => (
+                    <View
+                      key={i}
+                      style={{ flexDirection: 'row', alignItems: 'flex-start', marginBottom: 4 }}
+                    >
+                      <Text
+                        style={{ color: tealLight, fontSize: 13, marginRight: 6, lineHeight: 20 }}
+                      >
+                        •
+                      </Text>
+                      <Text
+                        style={{
+                          flex: 1,
+                          fontSize: 13,
+                          color: 'rgba(255,255,255,0.75)',
+                          lineHeight: 20,
+                        }}
+                      >
+                        {feature}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              ) : null}
+
+              {/* Description */}
+              <View style={{ borderTopWidth: 1, borderColor: cardBorder, paddingTop: 14 }}>
+                <Text style={{ fontSize: 14, color: 'rgba(255,255,255,0.75)', lineHeight: 22 }}>
+                  {result.description}
+                </Text>
+              </View>
+              {/* Dynamic save-status banner */}
+              {catchSaved ? (
+                <View
+                  style={{
+                    marginTop: 14,
+                    backgroundColor: 'rgba(52,211,153,0.18)',
+                    borderRadius: 10,
+                    padding: 12,
+                    borderWidth: 1,
+                    borderColor: 'rgba(52,211,153,0.35)',
+                  }}
+                >
+                  <Text style={{ fontSize: 11, color: '#34D399', fontWeight: '700' }}>
+                    ✅ Saved to your catch log!
+                  </Text>
+                </View>
+              ) : getSetting('autoSave') === false && result ? (
+                <View
+                  style={{
+                    marginTop: 14,
+                    backgroundColor: 'rgba(252,211,77,0.12)',
+                    borderRadius: 10,
+                    padding: 12,
+                    borderWidth: 1,
+                    borderColor: 'rgba(252,211,77,0.3)',
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 8,
+                  }}
+                >
+                  <Text style={{ fontSize: 11, color: '#FCD34D', fontWeight: '700', flex: 1 }}>
+                    ⚠️ Not saved — Auto-Save is off in Settings
+                  </Text>
+                  <TouchableOpacity
+                    onPress={async () => {
+                      if (!uploadedUrl) return;
+                      const saved = await saveCatch(result, uploadedUrl);
+                      if (saved) {
+                        setCatchSaved(true);
+                        // 🎣 Positive interaction — manual save from banner
+                        maybeRequestReview();
+                      }
+                    }}
+                    style={{
+                      backgroundColor: 'rgba(13,148,136,0.5)',
+                      borderRadius: 8,
+                      paddingHorizontal: 10,
+                      paddingVertical: 6,
+                    }}
+                  >
+                    <Text style={{ color: '#FFF', fontSize: 11, fontWeight: '700' }}>Save Now</Text>
+                  </TouchableOpacity>
+                </View>
+              ) : null}
+            </View>
+          </View>
+        )}
+
+        {/* ── Nearby Species ─────────────────────────────────────────────── */}
+        <View style={{ marginHorizontal: 16, marginTop: 24, marginBottom: 8 }}>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              marginBottom: 10,
+            }}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Text style={styles.sectionLabel}>
+                {nearbyWaterType ? `Nearby ${nearbyWaterType} Species` : 'Nearby Species'}
+              </Text>
+            </View>
+            {nearbyError && (
+              <TouchableOpacity
+                onPress={() => {
+                  if (location?.coords) {
+                    nearbyFetchedForRef.current = '';
+                    fetchNearbySpecies(location.coords.latitude, location.coords.longitude);
+                  }
+                }}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
+              >
+                <RefreshCw size={12} color={tealLight} />
+                <Text style={{ color: tealLight, fontSize: 11, fontWeight: '700' }}>Retry</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+
+          {nearbyLoading ? (
+            <View style={[styles.card, { alignItems: 'center', paddingVertical: 28 }]}>
+              <ActivityIndicator color={tealLight} size="large" />
+              <Text
+                style={{
+                  color: 'rgba(165,243,252,0.7)',
+                  fontSize: 13,
+                  marginTop: 12,
+                  fontWeight: '600',
+                }}
+              >
+                Finding species in your area…
+              </Text>
+            </View>
+          ) : nearbyError ? (
+            <View style={[styles.card, { alignItems: 'center', paddingVertical: 22 }]}>
+              <Fish size={32} color="rgba(45,212,191,0.4)" />
+              <Text
+                style={{
+                  color: 'rgba(255,255,255,0.5)',
+                  fontSize: 13,
+                  marginTop: 10,
+                  textAlign: 'center',
+                }}
+              >
+                {nearbyError}
+              </Text>
+            </View>
+          ) : !location ? (
+            <View style={[styles.card, { flexDirection: 'row', alignItems: 'center', gap: 12 }]}>
+              <MapPin size={20} color="rgba(45,212,191,0.5)" />
+              <Text
+                style={{ color: 'rgba(255,255,255,0.45)', fontSize: 13, flex: 1, lineHeight: 18 }}
+              >
+                Enable location access to see fish species commonly caught in your area.
+              </Text>
+            </View>
+          ) : nearbySpecies.length === 0 ? (
+            <View style={[styles.card, { alignItems: 'center', paddingVertical: 22 }]}>
+              <Fish size={32} color="rgba(45,212,191,0.4)" />
+              <Text style={{ color: 'rgba(255,255,255,0.45)', fontSize: 13, marginTop: 10 }}>
+                No species data for this location.
+              </Text>
+            </View>
+          ) : (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={{ flexGrow: 0 }}
+              contentContainerStyle={{ gap: 10, paddingRight: 4 }}
+            >
+              {nearbySpecies.map((species: any) => (
+                <View
+                  key={species.id ?? species.name}
+                  style={{
+                    width: 140,
+                    backgroundColor: 'rgba(8,20,45,0.82)',
+                    borderRadius: 14,
+                    borderWidth: 1,
+                    borderColor: 'rgba(45,212,191,0.28)',
+                    overflow: 'hidden',
+                  }}
+                >
+                  <View style={{ height: 96, position: 'relative' }}>
+                    <Image
+                      source={{ uri: species.imageUrl }}
+                      style={{ width: '100%', height: '100%' }}
+                      contentFit="cover"
+                    />
+                    <View
+                      style={{
+                        position: 'absolute',
+                        inset: 0,
+                        backgroundColor: 'rgba(0,0,0,0.18)',
+                      }}
+                    />
+                    <View
+                      style={{
+                        position: 'absolute',
+                        top: 6,
+                        left: 6,
+                        backgroundColor:
+                          species.waterType === 'Saltwater'
+                            ? 'rgba(37,99,235,0.85)'
+                            : 'rgba(5,120,80,0.85)',
+                        borderRadius: 999,
+                        paddingHorizontal: 6,
+                        paddingVertical: 2,
+                      }}
+                    >
+                      <Text style={{ fontSize: 8, fontWeight: '700', color: '#FFF' }}>
+                        {species.waterType === 'Saltwater' ? 'SALT' : 'FRESH'}
+                      </Text>
+                    </View>
+                    {species.emoji && (
+                      <Text style={{ position: 'absolute', top: 4, right: 6, fontSize: 16 }}>
+                        {species.emoji}
+                      </Text>
+                    )}
+                  </View>
+                  <View style={{ padding: 8 }}>
+                    <Text
+                      style={{ fontSize: 12, fontWeight: '800', color: '#FFF', lineHeight: 16 }}
+                      numberOfLines={1}
+                    >
+                      {species.name}
+                    </Text>
+                    <Text
+                      style={{
+                        fontSize: 9,
+                        color: 'rgba(165,243,252,0.55)',
+                        fontStyle: 'italic',
+                        marginTop: 1,
+                      }}
+                      numberOfLines={1}
+                    >
+                      {species.scientificName}
+                    </Text>
+                    {species.averageSize?.weight && (
+                      <View
+                        style={{ flexDirection: 'row', alignItems: 'center', marginTop: 5, gap: 3 }}
+                      >
+                        <Weight size={9} color={tealLight} />
+                        <Text
+                          style={{ fontSize: 9, color: 'rgba(255,255,255,0.5)', fontWeight: '600' }}
+                        >
+                          avg {species.averageSize.weight}
+                        </Text>
+                      </View>
+                    )}
+                    {species.preferredBait?.length > 0 && (
+                      <Text
+                        style={{
+                          fontSize: 9,
+                          color: 'rgba(45,212,191,0.7)',
+                          marginTop: 3,
+                          fontWeight: '600',
+                        }}
+                        numberOfLines={1}
+                      >
+                        🎣 {species.preferredBait[0]}
+                      </Text>
+                    )}
+                  </View>
+                </View>
+              ))}
+            </ScrollView>
+          )}
+
+          {location && !nearbyLoading && !nearbyError && nearbySpecies.length > 0 && (
+            <Text
+              style={{
+                color: 'rgba(255,255,255,0.25)',
+                fontSize: 10,
+                marginTop: 8,
+                textAlign: 'center',
+              }}
+            >
+              📍 Based on your GPS location · {nearbyWaterType} zone detected
+            </Text>
+          )}
+        </View>
+      </ScrollView>
+
+      {/* Upgrade sheet */}
+      <UpgradeSheet
+        visible={showUpgrade}
+        onClose={() => setShowUpgrade(false)}
+        featureTitle="Unlock AI Fish Identifier"
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  bg: { flex: 1, backgroundColor: '#040B1C' },
+  overlay: { backgroundColor: 'rgba(4, 11, 28, 0.52)' },
+  logoCard: {
+    backgroundColor: 'rgba(255,255,255,0.96)',
+    borderRadius: 20,
+    paddingHorizontal: 22,
+    paddingVertical: 14,
+    marginBottom: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.45,
+    shadowRadius: 16,
+    elevation: 10,
+  },
+  pageTitle: {
+    color: '#FFFFFF',
+    fontSize: 24,
+    fontWeight: '800',
+    textShadowColor: 'rgba(0,0,0,0.5)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 4,
+  },
+  pageSub: { color: 'rgba(165,243,252,0.8)', fontSize: 13, marginTop: 3 },
+  sectionLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#2DD4BF',
+    textTransform: 'uppercase',
+    letterSpacing: 1.5,
+    marginBottom: 10,
+  },
+  card: {
+    backgroundColor: 'rgba(8,20,45,0.68)',
+    borderRadius: 14,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(45,212,191,0.28)',
+  },
+});

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+  <title id="title">Reel-Smart — Your AI Fishing Companion</title>
+  <circle cx="256" cy="256" r="246" fill="#F1F7F6"/>
+  <circle cx="256" cy="256" r="236" fill="none" stroke="#2D7180" stroke-width="8" stroke-dasharray="950 534" transform="rotate(155 256 256)"/>
+  <path d="M86 311c58-37 112-42 171-12 50 27 104 24 164-10" fill="none" stroke="#1FB8AC" stroke-width="12" stroke-linecap="round"/>
+  <path d="M111 350c48-24 91-25 139-3 50 23 102 21 151-3" fill="none" stroke="#78C9C3" stroke-width="6" stroke-linecap="round"/>
+  <path d="M178 300c-15-29-18-64-4-101 11-29 32-56 60-79-8 30 0 49 21 60 18-28 47-46 85-53-15 23-17 44-3 62 18-9 38-11 61-4-16 17-25 35-27 56-3 40-37 74-85 85-38 9-74 0-108-26z" fill="#0B3442"/>
+  <path d="M191 230c22 17 47 21 72 13 34-10 59-34 70-69-3 38-19 69-48 90-31 22-67 28-104 16" fill="none" stroke="#EAF5F4" stroke-width="12" stroke-linecap="round"/>
+  <path d="M190 206l-38-31 13 53zM371 176l38-24-16 47z" fill="#0B3442"/>
+  <circle cx="335" cy="159" r="8" fill="#1FB8AC"/>
+  <path d="M202 254c28-4 52 1 74 18-29 11-54 8-79-7z" fill="#2D7180"/>
+  <path d="M125 390h262" stroke="#D1E6E5" stroke-width="3"/>
+  <text x="256" y="433" text-anchor="middle" fill="#0B3442" font-family="Avenir Next, Montserrat, sans-serif" font-size="39" font-weight="800" letter-spacing="-1.5">REEL<tspan fill="#1FB8AC">·</tspan>SMART</text>
+  <text x="256" y="462" text-anchor="middle" fill="#2D7180" font-family="Avenir Next, Montserrat, sans-serif" font-size="12" font-weight="700" letter-spacing="2.2">YOUR AI FISHING COMPANION</text>
+</svg>

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 320" role="img" aria-labelledby="title desc">
+  <title id="title">Reel-Smart — Your AI Fishing Companion</title>
+  <desc id="desc">A streamlined jumping fish inside a sonar ring beside the Reel-Smart wordmark.</desc>
+  <g transform="translate(12 12)">
+    <circle cx="144" cy="144" r="130" fill="none" stroke="#2D7180" stroke-width="10" stroke-dasharray="710 108" transform="rotate(-48 144 144)"/>
+    <path d="M32 182c38-25 73-29 112-8 33 18 70 17 111-6" fill="none" stroke="#1FB8AC" stroke-width="9" stroke-linecap="round"/>
+    <path d="M49 207c32-16 60-17 91-2 33 16 69 15 103-2" fill="none" stroke="#78C9C3" stroke-width="5" stroke-linecap="round" opacity=".9"/>
+    <path d="M103 183c-10-19-12-42-3-67 7-19 21-37 39-52-5 20 0 32 14 39 12-18 31-30 56-35-10 15-11 29-2 41 12-6 25-7 40-3-11 11-17 23-18 36-2 27-25 50-57 57-25 6-49 0-69-16z" fill="#0B3442"/>
+    <path d="M111 147c15 11 31 14 48 9 23-7 39-23 47-46-2 25-13 46-32 60-20 15-44 19-69 12" fill="none" stroke="#EAF5F4" stroke-width="8" stroke-linecap="round"/>
+    <path d="M110 132l-24-20 8 35zM229 112l25-16-10 31z" fill="#0B3442"/>
+    <circle cx="204" cy="101" r="5.5" fill="#1FB8AC"/>
+    <path d="M118 163c18-3 34 1 48 12-19 7-36 5-52-5z" fill="#2D7180"/>
+  </g>
+  <text x="316" y="150" fill="#0B3442" font-family="Avenir Next, Montserrat, sans-serif" font-size="88" font-weight="800" letter-spacing="-4">REEL<tspan fill="#1FB8AC">·</tspan>SMART</text>
+  <path d="M322 179h670" stroke="#D1E6E5" stroke-width="2"/>
+  <text x="324" y="218" fill="#2D7180" font-family="Avenir Next, Montserrat, sans-serif" font-size="22" font-weight="700" letter-spacing="5">YOUR AI FISHING COMPANION</text>
+</svg>
