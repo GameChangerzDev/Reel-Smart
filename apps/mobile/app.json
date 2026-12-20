@@ -38,7 +38,7 @@
         "backgroundColor": "#1E3A5F"
       },
       "package": "com.reel_smart.fishing",
-      "versionCode": 81,
+      "versionCode": 82,
       "softwareKeyboardLayoutMode": "pan",
       "permissions": [
         "android.permission.CAMERA",

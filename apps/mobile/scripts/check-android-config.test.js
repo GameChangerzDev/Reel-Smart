@@ -48,7 +48,7 @@ test('production Android build increments beyond the version already on Play', (
     fs.readFileSync(path.join(mobileRoot, 'app.json'), 'utf8'),
   );
 
-  assert.equal(appConfig.android.versionCode, 81);
+  assert.equal(appConfig.android.versionCode, 82);
   assert.equal(staticConfig.expo.android.versionCode, appConfig.android.versionCode);
 });
 

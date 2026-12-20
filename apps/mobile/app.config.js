@@ -66,9 +66,9 @@ module.exports = {
     package: isDevelopmentVariant
       ? `${productionAndroidPackage}.dev`
       : productionAndroidPackage,
-    // Play currently has version code 80; the next production upload must be 81.
+    // Aligned with Google Play release sequence (versionCode 82).
     // The development package is separate and does not use Play's version sequence.
-    versionCode: isDevelopmentVariant ? 1 : 81,
+    versionCode: isDevelopmentVariant ? 1 : 82,
     adaptiveIcon: {
       foregroundImage: './assets/images/adaptive-icon-foreground.png',
       // Use a solid brand colour so the icon looks great on any launcher shape.

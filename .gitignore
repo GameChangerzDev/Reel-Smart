@@ -73,3 +73,10 @@ development.sql
 .env.development
 .env.preview
 .env.production
+
+# Signing keystores and mobile credentials; never commit them
+*.jks
+*.keystore
+*.p12
+*.p8
+*.mobileprovision
