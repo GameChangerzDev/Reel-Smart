@@ -2,8 +2,7 @@ import React from 'react';
 import { View, StyleSheet } from 'react-native';
 import { Image } from 'expo-image';
 
-export const UNDERWATER_BG =
-  `${process.env.EXPO_PUBLIC_APP_URL}/anything-uploads/67fc405a-0bd4-4a2a-b166-9ea82c079619.jpg`;
+export const UNDERWATER_BG = require('../../assets/images/underwater-reef.jpg');
 // Shared color palette
 export const theme = {
   primary: '#0A1628',
@@ -32,7 +31,7 @@ export default function UnderwaterBackground({ children, style }: Props) {
     <View style={[StyleSheet.absoluteFill, { flex: 1 }]}>
       {/* expo-image handles memory + disk caching — avoids re-downloads on every mount */}
       <Image
-        source={{ uri: UNDERWATER_BG }}
+        source={UNDERWATER_BG}
         style={StyleSheet.absoluteFill}
         contentFit="cover"
         cachePolicy="memory-disk"

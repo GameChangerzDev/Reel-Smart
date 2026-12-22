@@ -42,7 +42,7 @@ import ReelSmartAnimatedMark from '@/components/ReelSmartAnimatedMark';
 import { useAuthStore } from '@/utils/auth/store';
 import { authFetch } from '@/utils/auth/getSession';
 
-const UNDERWATER_BG = `${process.env.EXPO_PUBLIC_APP_URL}/anything-uploads/67fc405a-0bd4-4a2a-b166-9ea82c079619.jpg`;
+const UNDERWATER_BG = require('../../../assets/images/underwater-reef.jpg');
 const PRO_BADGE_URL =
   `${process.env.EXPO_PUBLIC_APP_URL}/anything-uploads/259f7140-6eba-462a-ac06-4668a8cd8a95.png`;
 
@@ -56,6 +56,8 @@ const QUICK_ACTIONS = [
     route: '/(tabs)/identify',
     color: '#2DD4BF',
     bg: 'rgba(13,148,136,0.28)',
+    lightColor: '#0F6B62',
+    lightBg: '#E0F2EF',
   },
   {
     label: 'Map',
@@ -63,6 +65,8 @@ const QUICK_ACTIONS = [
     route: '/(tabs)/map',
     color: '#38BDF8',
     bg: 'rgba(14,116,144,0.28)',
+    lightColor: '#075985',
+    lightBg: '#E0F2FE',
   },
   {
     label: 'Species',
@@ -70,14 +74,26 @@ const QUICK_ACTIONS = [
     route: '/species-guide',
     color: '#34D399',
     bg: 'rgba(6,95,70,0.32)',
+    lightColor: '#166534',
+    lightBg: '#E7F5EB',
   },
-  { label: 'Catches', icon: Fish, route: '/catches', color: '#A78BFA', bg: 'rgba(76,29,149,0.32)' },
+  {
+    label: 'Catches',
+    icon: Fish,
+    route: '/catches',
+    color: '#A78BFA',
+    bg: 'rgba(76,29,149,0.32)',
+    lightColor: '#6D28D9',
+    lightBg: '#F0EAFE',
+  },
   {
     label: 'Conditions',
     icon: CloudSun,
     route: '/(tabs)/conditions',
     color: '#FCD34D',
     bg: 'rgba(120,53,15,0.32)',
+    lightColor: '#854D0E',
+    lightBg: '#FFF4D6',
   },
   {
     label: 'Achievements',
@@ -85,6 +101,8 @@ const QUICK_ACTIONS = [
     route: '/achievements',
     color: '#F87171',
     bg: 'rgba(127,29,29,0.32)',
+    lightColor: '#B42318',
+    lightBg: '#FDE8E7',
   },
 ];
 
@@ -115,8 +133,11 @@ function QuickActionTile({
   action: (typeof QUICK_ACTIONS)[0];
   onPress: () => void;
 }) {
+  const { isDark } = useTheme();
   const shimAnim = useRef(new Animated.Value(-1)).current;
   const scaleAnim = useRef(new Animated.Value(1)).current;
+  const tileColor = isDark ? action.color : action.lightColor;
+  const tileBackground = isDark ? action.bg : action.lightBg;
 
   const handlePressIn = () => {
     shimAnim.setValue(-1);
@@ -144,7 +165,7 @@ function QuickActionTile({
     <Pressable
       onPress={onPress}
       onPressIn={handlePressIn}
-      style={[styles.actionTile, { backgroundColor: action.bg, overflow: 'hidden' }]}
+      style={[styles.actionTile, { backgroundColor: tileBackground, overflow: 'hidden' }]}
     >
       {/* Shimmer streak — skewed teal-white band sweeping left → right */}
       <Animated.View
@@ -162,8 +183,8 @@ function QuickActionTile({
         }}
       />
       <Animated.View style={{ alignItems: 'center', transform: [{ scale: scaleAnim }] }}>
-        <Icon size={26} color={action.color} />
-        <Text style={[styles.actionLabel, { color: action.color }]}>{action.label}</Text>
+        <Icon size={26} color={tileColor} />
+        <Text style={[styles.actionLabel, { color: tileColor }]}>{action.label}</Text>
       </Animated.View>
     </Pressable>
   );
@@ -449,7 +470,7 @@ export default function HomeScreen() {
 
   // ── Dynamic styles that depend on the active theme ──
   const cardStyle = {
-    backgroundColor: isDark ? 'rgba(8,20,45,0.68)' : 'rgba(255,245,238,0.92)',
+    backgroundColor: colors.card,
     borderRadius: 14,
     padding: 14,
     borderWidth: 1,
@@ -457,7 +478,7 @@ export default function HomeScreen() {
   };
 
   const shortcutBarStyle = {
-    backgroundColor: isDark ? 'rgba(8,20,45,0.68)' : 'rgba(255,245,238,0.92)',
+    backgroundColor: colors.card,
     borderRadius: 14,
     borderWidth: 1,
     borderColor: colors.cardBorder,
@@ -466,7 +487,7 @@ export default function HomeScreen() {
 
   const statTileStyle = {
     flex: 1,
-    backgroundColor: isDark ? 'rgba(8,20,45,0.68)' : 'rgba(255,245,238,0.92)',
+    backgroundColor: colors.card,
     borderRadius: 14,
     padding: 14,
     borderWidth: 1,
@@ -476,7 +497,7 @@ export default function HomeScreen() {
   const pillStyle = {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
-    backgroundColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.25)',
+    backgroundColor: colors.inputBg,
     borderRadius: 999,
     paddingHorizontal: 14,
     paddingVertical: 7,
@@ -484,13 +505,30 @@ export default function HomeScreen() {
     borderColor: colors.cardBorder,
   };
 
+  const sectionChipStyle = isDark
+    ? null
+    : {
+        backgroundColor: 'rgba(247,253,251,0.94)',
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.92)',
+        borderRadius: 999,
+        paddingHorizontal: 10,
+        paddingVertical: 5,
+        shadowColor: '#0B4F52',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.08,
+        shadowRadius: 6,
+        elevation: 2,
+      };
+  const sectionTextColor = isDark ? colors.teal : '#075E5A';
+
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       {/* Background — dark: deep underwater, light: coral with sun rays */}
       {isDark ? (
         <>
           <Image
-            source={{ uri: UNDERWATER_BG }}
+            source={UNDERWATER_BG}
             style={StyleSheet.absoluteFill}
             contentFit="cover"
             cachePolicy="memory-disk"
@@ -579,7 +617,15 @@ export default function HomeScreen() {
             />
             <ReelSmartAnimatedMark size={96} reduceMotion={reduceMotion !== false} />
           </View>
-          <Text style={[styles.greeting, { color: colors.text }]}>{greeting} 🎣</Text>
+          <Text
+            style={[
+              styles.greeting,
+              isDark ? null : styles.lightGreeting,
+              { color: colors.text },
+            ]}
+          >
+            {greeting} 🎣
+          </Text>
           <Text style={[styles.subGreeting, { color: colors.textSub }]}>
             {weather?.current?.city ? `${weather.current.city} · ` : ''}
             {new Date().toLocaleDateString('en-US', {
@@ -655,7 +701,9 @@ export default function HomeScreen() {
 
         {/* Quick Actions */}
         <View style={{ marginHorizontal: 16 }}>
-          <Text style={[styles.sectionLabel, { color: colors.teal }]}>Quick Access</Text>
+          <View style={[sectionChipStyle, { alignSelf: 'flex-start', marginBottom: 10 }]}>
+            <Text style={[styles.sectionLabel, { color: sectionTextColor, marginBottom: 0 }]}>Quick Access</Text>
+          </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
             {QUICK_ACTIONS.map((a) => (
               <QuickActionTile
@@ -672,10 +720,19 @@ export default function HomeScreen() {
           <TouchableOpacity
             onPress={() => router.push('/regulations' as any)}
             style={{
-              backgroundColor: 'rgba(239,68,68,0.12)',
+              backgroundColor: isDark ? 'rgba(239,68,68,0.12)' : 'rgba(255,249,247,0.96)',
               borderRadius: 14,
               borderWidth: 1,
-              borderColor: 'rgba(239,68,68,0.35)',
+              borderColor: isDark ? 'rgba(239,68,68,0.35)' : '#E8B8B0',
+              ...(isDark
+                ? {}
+                : {
+                    shadowColor: '#6F3830',
+                    shadowOffset: { width: 0, height: 3 },
+                    shadowOpacity: 0.1,
+                    shadowRadius: 8,
+                    elevation: 3,
+                  }),
               flexDirection: 'row',
               alignItems: 'center',
               paddingHorizontal: 16,
@@ -688,14 +745,14 @@ export default function HomeScreen() {
                 width: 34,
                 height: 34,
                 borderRadius: 10,
-                backgroundColor: 'rgba(239,68,68,0.2)',
+                backgroundColor: isDark ? 'rgba(239,68,68,0.2)' : '#FCE8E4',
                 alignItems: 'center',
                 justifyContent: 'center',
                 borderWidth: 1,
-                borderColor: 'rgba(239,68,68,0.4)',
+                borderColor: isDark ? 'rgba(239,68,68,0.4)' : '#E9C2BC',
               }}
             >
-              <AlertCircle size={18} color="#F87171" />
+              <AlertCircle size={18} color={isDark ? '#F87171' : '#A9362A'} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={{ color: colors.text, fontSize: 15, fontWeight: '700' }}>
@@ -705,7 +762,7 @@ export default function HomeScreen() {
                 State-by-state rules, size & bag limits
               </Text>
             </View>
-            <ChevronRight size={14} color="rgba(239,68,68,0.6)" />
+            <ChevronRight size={14} color={isDark ? 'rgba(239,68,68,0.6)' : '#A9362A'} />
           </TouchableOpacity>
         </View>
 
@@ -719,9 +776,14 @@ export default function HomeScreen() {
               marginBottom: 10,
             }}
           >
-            <Text style={[styles.sectionLabel, { color: colors.teal }]}>Fishing Conditions</Text>
-            <TouchableOpacity onPress={() => router.push('/(tabs)/conditions' as any)}>
-              <Text style={[styles.linkText, { color: colors.teal }]}>Full Report →</Text>
+            <View style={sectionChipStyle}>
+              <Text style={[styles.sectionLabel, { color: sectionTextColor, marginBottom: 0 }]}>Fishing Conditions</Text>
+            </View>
+            <TouchableOpacity
+              onPress={() => router.push('/(tabs)/conditions' as any)}
+              style={sectionChipStyle}
+            >
+              <Text style={[styles.linkText, { color: sectionTextColor }]}>Full Report →</Text>
             </TouchableOpacity>
           </View>
           <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -908,11 +970,16 @@ export default function HomeScreen() {
               marginBottom: 10,
             }}
           >
-            <Text style={[styles.sectionLabel, { color: colors.teal }]}>
-              {auth?.user?.id ? 'My Recent Catches' : 'Community Catches'}
-            </Text>
-            <TouchableOpacity onPress={() => router.push('/catches' as any)}>
-              <Text style={[styles.linkText, { color: colors.teal }]}>View All →</Text>
+            <View style={sectionChipStyle}>
+              <Text style={[styles.sectionLabel, { color: sectionTextColor, marginBottom: 0 }]}>
+                {auth?.user?.id ? 'My Recent Catches' : 'Community Catches'}
+              </Text>
+            </View>
+            <TouchableOpacity
+              onPress={() => router.push('/catches' as any)}
+              style={sectionChipStyle}
+            >
+              <Text style={[styles.linkText, { color: sectionTextColor }]}>View All →</Text>
             </TouchableOpacity>
           </View>
           {catches.length === 0 ? (
@@ -1024,6 +1091,11 @@ const styles = StyleSheet.create({
     textShadowColor: 'rgba(0,0,0,0.4)',
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 4,
+  },
+  lightGreeting: {
+    textShadowColor: 'rgba(255,255,255,0.8)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 5,
   },
   subGreeting: { fontSize: 13, marginTop: 3 },
   pillText: { fontSize: 13, fontWeight: '700', marginLeft: 5 },

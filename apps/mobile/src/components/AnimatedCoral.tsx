@@ -244,19 +244,19 @@ interface AnimatedCoralProps {
 export default function AnimatedCoral({ lightMode = false }: AnimatedCoralProps) {
   // Colour palettes ──────────────────────────────────────────────────────────
   // Dark mode: muted teal/green tones that read well on the dark overlay
-  // Light mode: vivid tropical reef colours that pop against the bright blue bg
+  // Light mode: soft reef accents kept subtle behind foreground content
   const palette = lightMode
     ? {
-        seaweedA: '#22C55E', // bright emerald kelp
-        seaweedB: '#4ADE80', // lime-green shorter kelp
-        branch: '#FB923C', // warm coral-orange branch coral
-        branchB: '#F97316', // deeper orange
-        fan: '#38BDF8', // sky-blue fan coral
-        fanB: '#22D3EE', // cyan fan
-        anemone: '#FB7185', // rose-coral anemone
-        anemoneB: '#F472B6', // pink anemone
-        opA: 0.72,
-        opB: 0.65,
+        seaweedA: '#16845A',
+        seaweedB: '#2A9B70',
+        branch: '#C66B36',
+        branchB: '#B6532B',
+        fan: '#2788A6',
+        fanB: '#168E9C',
+        anemone: '#BA5A70',
+        anemoneB: '#A94E83',
+        opA: 0.2,
+        opB: 0.16,
       }
     : {
         seaweedA: '#0D9488',

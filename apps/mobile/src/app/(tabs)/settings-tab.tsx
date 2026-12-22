@@ -1,8 +1,10 @@
 import { useCallback } from 'react';
 import { View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
+import { useTheme } from '@/utils/useTheme';
 
 export default function SettingsTab() {
+  const { colors } = useTheme();
   useFocusEffect(
     useCallback(() => {
       // router.replace inside useEffect is unreliable on Android because the
@@ -16,5 +18,5 @@ export default function SettingsTab() {
     }, [])
   );
 
-  return <View style={{ flex: 1, backgroundColor: '#040B1C' }} />;
+  return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
 }

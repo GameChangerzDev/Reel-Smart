@@ -38,13 +38,15 @@ import { format, isToday, isThisWeek, isThisMonth } from 'date-fns';
 import { useInAppPurchase } from '@/utils/iap';
 import BottomNavBar from '@/components/BottomNavBar';
 import RisingBubbles from '@/components/RisingBubbles';
+import CoralBackground from '@/components/CoralBackground';
+import { useTheme } from '@/utils/useTheme';
 import { useAuth } from '@/utils/auth/useAuth';
 import { authFetch } from '@/utils/auth/getSession';
 import { useSettings } from '@/utils/useSettings';
 import UpgradeSheet from '@/components/UpgradeSheet';
 import useUpload from '@/utils/useUpload';
 
-const UNDERWATER_BG = `${process.env.EXPO_PUBLIC_APP_URL}/anything-uploads/67fc405a-0bd4-4a2a-b166-9ea82c079619.jpg`;
+const UNDERWATER_BG = require('../../assets/images/underwater-reef.jpg');
 const PRO_BADGE_URL = `${process.env.EXPO_PUBLIC_APP_URL}/anything-uploads/259f7140-6eba-462a-ac06-4668a8cd8a95.png`;
 const tealLight = '#2DD4BF';
 const cardBg = 'rgba(8, 20, 45, 0.68)';
@@ -84,6 +86,7 @@ function ShareCardModal({
   onClose: () => void;
 }) {
   const insets = useSafeAreaInsets();
+  const { colors } = useTheme();
   const isSalt = item?.water_type === 'Saltwater';
 
   const handleShare = async () => {
@@ -110,7 +113,7 @@ function ShareCardModal({
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View style={styles.modalOverlay}>
-        <View style={[styles.shareSheet, { paddingBottom: insets.bottom + 20 }]}>
+        <View style={[styles.shareSheet, { backgroundColor: colors.card, borderColor: colors.cardBorder, paddingBottom: insets.bottom + 20 }]}>
           {/* Close button */}
           <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginBottom: 14 }}>
             <TouchableOpacity
@@ -274,6 +277,7 @@ function ShareCardModal({
 }
 
 export default function CatchesScreen() {
+  const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { isSubscribed } = useInAppPurchase();
@@ -282,6 +286,10 @@ export default function CatchesScreen() {
   const { getStringSetting, setSetting } = useSettings();
   const [catches, setCatches] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<{
+    message: string;
+    requiresSignIn: boolean;
+  } | null>(null);
   const [waterFilter, setWaterFilter] = useState<WaterFilter>('All');
   const [dateFilter, setDateFilter] = useState<DateRange>('All');
   const [speciesSearch, setSpeciesSearch] = useState('');
@@ -314,17 +322,39 @@ export default function CatchesScreen() {
 
   const fetchCatches = useCallback(async () => {
     if (!auth?.user?.id) {
+      setLoadError({ message: 'Sign in to view your saved catches.', requiresSignIn: true });
       setLoading(false);
       return;
     }
+
+    setLoading(true);
+    setLoadError(null);
     try {
       const res = await authFetch(
         `${process.env.EXPO_PUBLIC_APP_URL}/api/catches?userId=${auth.user.id}`
       );
-      if (!res.ok) throw new Error('Failed');
-      setCatches(await res.json());
-    } catch (e) {
-      console.error(e);
+      if (!res.ok) {
+        const requiresSignIn = res.status === 401;
+        setCatches([]);
+        setLoadError({
+          message: requiresSignIn
+            ? 'Your sign-in needs refreshing. Sign in again to load your catches.'
+            : `Could not load your catches (${res.status}). Please try again.`,
+          requiresSignIn,
+        });
+        return;
+      }
+
+      const result = await res.json();
+      if (!Array.isArray(result)) throw new Error('Unexpected catch response.');
+      setCatches(result);
+    } catch {
+      setCatches([]);
+      setLoadError({
+        message: 'Could not reach your catch log. Check your connection and try again.',
+        requiresSignIn: false,
+      });
+      console.warn('[Catches] Could not load the catch list.');
     } finally {
       setLoading(false);
     }
@@ -631,7 +661,7 @@ export default function CatchesScreen() {
           padding: 32,
           alignItems: 'center',
           borderWidth: 1,
-          borderColor: cardBorder,
+          borderColor: colors.cardBorder,
           width: '100%',
         }}
       >
@@ -648,13 +678,13 @@ export default function CatchesScreen() {
             marginBottom: 18,
           }}
         >
-          <Fish size={32} color={tealLight} />
+          <Fish size={32} color={colors.teal} />
         </View>
         <Text
           style={{
             fontSize: 20,
             fontWeight: '800',
-            color: '#FFF',
+            color: colors.cardText,
             marginBottom: 8,
             textAlign: 'center',
           }}
@@ -664,7 +694,7 @@ export default function CatchesScreen() {
         <Text
           style={{
             fontSize: 13,
-            color: 'rgba(255,255,255,0.5)',
+            color: colors.cardTextMuted,
             textAlign: 'center',
             lineHeight: 20,
             marginBottom: 24,
@@ -694,7 +724,7 @@ export default function CatchesScreen() {
           }}
         >
           <LogIn size={16} color="#FFF" />
-          <Text style={{ color: '#FFF', fontWeight: '800', fontSize: 15 }}>Sign In</Text>
+          <Text style={{ color: colors.cardText, fontWeight: '800', fontSize: 15 }}>Sign In</Text>
         </TouchableOpacity>
         <TouchableOpacity
           onPress={() => signUp()}
@@ -709,11 +739,11 @@ export default function CatchesScreen() {
             width: '100%',
             justifyContent: 'center',
             borderWidth: 1,
-            borderColor: cardBorder,
+            borderColor: colors.cardBorder,
           }}
         >
-          <UserPlus size={16} color={tealLight} />
-          <Text style={{ color: tealLight, fontWeight: '800', fontSize: 15 }}>Create Account</Text>
+          <UserPlus size={16} color={colors.teal} />
+          <Text style={{ color: colors.teal, fontWeight: '800', fontSize: 15 }}>Create Account</Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -762,7 +792,7 @@ export default function CatchesScreen() {
           style={{
             fontSize: 14,
             fontWeight: '700',
-            color: 'rgba(255,255,255,0.75)',
+            color: colors.cardText,
             marginBottom: 12,
             textAlign: 'center',
           }}
@@ -772,7 +802,7 @@ export default function CatchesScreen() {
         <Text
           style={{
             fontSize: 13,
-            color: 'rgba(255,255,255,0.5)',
+            color: colors.cardTextMuted,
             textAlign: 'center',
             lineHeight: 20,
             marginBottom: 18,
@@ -810,7 +840,7 @@ export default function CatchesScreen() {
               >
                 {plan.label}
               </Text>
-              <Text style={{ fontSize: 10, color: 'rgba(255,255,255,0.4)', marginTop: 2 }}>
+              <Text style={{ fontSize: 10, color: colors.cardTextMuted, marginTop: 2 }}>
                 {plan.sub}
               </Text>
             </View>
@@ -862,10 +892,10 @@ export default function CatchesScreen() {
         style={{
           flex: 1,
           margin: 5,
-          backgroundColor: cardBg,
+          backgroundColor: colors.card,
           borderRadius: 12,
           borderWidth: 1,
-          borderColor: cardBorder,
+          borderColor: colors.cardBorder,
           overflow: 'hidden',
         }}
       >
@@ -890,10 +920,10 @@ export default function CatchesScreen() {
           </Text>
         </View>
         <View style={{ padding: 8 }}>
-          <Text style={{ fontSize: 12, fontWeight: '800', color: '#FFF' }} numberOfLines={1}>
+          <Text style={{ fontSize: 12, fontWeight: '800', color: colors.cardText }} numberOfLines={1}>
             {item.species}
           </Text>
-          <Text style={{ fontSize: 10, color: tealLight, marginTop: 2 }}>
+          <Text style={{ fontSize: 10, color: colors.teal, marginTop: 2 }}>
             {item.estimated_length_in}" · {item.estimated_weight_lb} lbs
           </Text>
           <Text style={{ fontSize: 9, color: 'rgba(255,255,255,0.35)', marginTop: 2 }}>
@@ -914,7 +944,7 @@ export default function CatchesScreen() {
                 borderColor: 'rgba(45,212,191,0.3)',
               }}
             >
-              <Pencil size={11} color={tealLight} />
+              <Pencil size={11} color={colors.teal} />
             </TouchableOpacity>
             <TouchableOpacity
               onPress={() => setShareItem(item)}
@@ -928,7 +958,7 @@ export default function CatchesScreen() {
                 borderColor: 'rgba(45,212,191,0.3)',
               }}
             >
-              <Share2 size={11} color={tealLight} />
+              <Share2 size={11} color={colors.teal} />
             </TouchableOpacity>
             <TouchableOpacity
               onPress={() => deleteCatch(item.id)}
@@ -951,22 +981,20 @@ export default function CatchesScreen() {
   };
 
   return (
-    <View style={styles.bg}>
-      <Image
-        source={{ uri: UNDERWATER_BG }}
-        style={StyleSheet.absoluteFill}
-        contentFit="cover"
-        cachePolicy="memory-disk"
-        pointerEvents="none"
-      />
-      <View style={[StyleSheet.absoluteFill, styles.overlay]} pointerEvents="none" />
-      <RisingBubbles />
+    <View style={[styles.bg, { backgroundColor: colors.bg }]}>
+      {isDark ? (
+        <>
+          <Image source={UNDERWATER_BG} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" pointerEvents="none" />
+          <View style={[StyleSheet.absoluteFill, styles.overlay]} pointerEvents="none" />
+          <RisingBubbles />
+        </>
+      ) : <CoralBackground />}
 
       {/* Header — no logo on premium screens */}
       <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 16, paddingBottom: 16 }}>
         {/* Title + PRO badge + Clear All */}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <Text style={styles.pageTitle}>My Catches</Text>
+          <Text style={[styles.pageTitle, { color: colors.text, textShadowColor: 'transparent' }]}>My Catches</Text>
           {isSubscribed && (
             <Image
               source={{ uri: PRO_BADGE_URL }}
@@ -988,7 +1016,7 @@ export default function CatchesScreen() {
                   borderColor: 'rgba(45,212,191,0.4)',
                 }}
               >
-                <Text style={{ fontSize: 11, color: tealLight, fontWeight: '700' }}>
+                <Text style={{ fontSize: 11, color: colors.teal, fontWeight: '700' }}>
                   {isGrid ? '☰ List' : '⊞ Grid'}
                 </Text>
               </TouchableOpacity>
@@ -1032,18 +1060,18 @@ export default function CatchesScreen() {
                   key={s.label}
                   style={{
                     flex: 1,
-                    backgroundColor: 'rgba(255,255,255,0.1)',
+                    backgroundColor: colors.inputBg,
                     borderRadius: 10,
                     padding: 10,
                     alignItems: 'center',
                     borderWidth: 1,
-                    borderColor: cardBorder,
+                    borderColor: colors.cardBorder,
                   }}
                 >
-                  <Text style={{ color: '#FFF', fontSize: 16, fontWeight: '800' }}>{s.value}</Text>
+                  <Text style={{ color: colors.cardText, fontSize: 16, fontWeight: '800' }}>{s.value}</Text>
                   <Text
                     style={{
-                      color: tealLight,
+                      color: colors.teal,
                       fontSize: 8,
                       fontWeight: '700',
                       textTransform: 'uppercase',
@@ -1085,15 +1113,15 @@ export default function CatchesScreen() {
                     borderRadius: 999,
                     borderWidth: 1,
                     backgroundColor:
-                      catchLogSortBy === val ? 'rgba(45,212,191,0.2)' : 'rgba(255,255,255,0.06)',
-                    borderColor: catchLogSortBy === val ? tealLight : 'rgba(255,255,255,0.15)',
+                      catchLogSortBy === val ? colors.filterChipActive : colors.filterChip,
+                    borderColor: catchLogSortBy === val ? colors.teal : 'rgba(255,255,255,0.15)',
                   }}
                 >
                   <Text
                     style={{
                       fontSize: 11,
                       fontWeight: '700',
-                      color: catchLogSortBy === val ? tealLight : 'rgba(255,255,255,0.4)',
+                      color: catchLogSortBy === val ? colors.teal : 'rgba(255,255,255,0.4)',
                     }}
                   >
                     {label}
@@ -1108,7 +1136,7 @@ export default function CatchesScreen() {
       {/* Gate: auth first, then pro, then content */}
       {!isReady ? (
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-          <ActivityIndicator color={tealLight} size="large" />
+          <ActivityIndicator color={colors.teal} size="large" />
         </View>
       ) : showAuthGate ? (
         <AuthGate />
@@ -1131,11 +1159,11 @@ export default function CatchesScreen() {
                 flex: 1,
                 flexDirection: 'row',
                 alignItems: 'center',
-                backgroundColor: 'rgba(8,20,45,0.65)',
+                backgroundColor: colors.inputBg,
                 borderRadius: 10,
                 paddingHorizontal: 12,
                 borderWidth: 1,
-                borderColor: cardBorder,
+                borderColor: colors.cardBorder,
                 height: 40,
               }}
             >
@@ -1145,7 +1173,7 @@ export default function CatchesScreen() {
                 onChangeText={setSpeciesSearch}
                 placeholder="Search species…"
                 placeholderTextColor="rgba(255,255,255,0.3)"
-                style={{ flex: 1, color: '#FFF', marginLeft: 8, fontSize: 14, height: 40 }}
+                style={{ flex: 1, color: colors.cardText, marginLeft: 8, fontSize: 14, height: 40 }}
               />
               {speciesSearch.length > 0 && (
                 <TouchableOpacity onPress={() => setSpeciesSearch('')}>
@@ -1164,12 +1192,12 @@ export default function CatchesScreen() {
                 alignItems: 'center',
                 justifyContent: 'center',
                 borderWidth: 1,
-                borderColor: activeFilterCount > 0 ? tealLight : cardBorder,
+                borderColor: activeFilterCount > 0 ? colors.teal : cardBorder,
               }}
             >
               <SlidersHorizontal
                 size={16}
-                color={activeFilterCount > 0 ? tealLight : 'rgba(255,255,255,0.5)'}
+                color={activeFilterCount > 0 ? colors.teal : 'rgba(255,255,255,0.5)'}
               />
               {activeFilterCount > 0 && (
                 <View
@@ -1177,7 +1205,7 @@ export default function CatchesScreen() {
                     position: 'absolute',
                     top: -4,
                     right: -4,
-                    backgroundColor: tealLight,
+                    backgroundColor: colors.teal,
                     borderRadius: 999,
                     width: 16,
                     height: 16,
@@ -1203,7 +1231,7 @@ export default function CatchesScreen() {
                 borderRadius: 12,
                 padding: 14,
                 borderWidth: 1,
-                borderColor: cardBorder,
+                borderColor: colors.cardBorder,
                 gap: 12,
               }}
             >
@@ -1220,7 +1248,7 @@ export default function CatchesScreen() {
                         style={{
                           fontSize: 12,
                           fontWeight: '700',
-                          color: waterFilter === f ? tealLight : 'rgba(255,255,255,0.45)',
+                          color: waterFilter === f ? colors.teal : 'rgba(255,255,255,0.45)',
                         }}
                       >
                         {f}
@@ -1242,7 +1270,7 @@ export default function CatchesScreen() {
                         style={{
                           fontSize: 12,
                           fontWeight: '700',
-                          color: dateFilter === d ? tealLight : 'rgba(255,255,255,0.45)',
+                          color: dateFilter === d ? colors.teal : 'rgba(255,255,255,0.45)',
                         }}
                       >
                         {d}
@@ -1278,14 +1306,59 @@ export default function CatchesScreen() {
 
           {loading ? (
             <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-              <ActivityIndicator color={tealLight} size="large" />
+              <ActivityIndicator color={colors.teal} size="large" />
+            </View>
+          ) : loadError ? (
+            <View
+              style={{
+                flex: 1,
+                justifyContent: 'center',
+                alignItems: 'center',
+                padding: 32,
+                margin: 20,
+                borderRadius: 18,
+                borderWidth: 1,
+                borderColor: colors.cardBorder,
+                backgroundColor: colors.card,
+              }}
+            >
+              <Text
+                accessibilityRole="alert"
+                style={{
+                  color: colors.cardText,
+                  fontSize: 16,
+                  lineHeight: 23,
+                  fontWeight: '700',
+                  textAlign: 'center',
+                }}
+              >
+                {loadError.message}
+              </Text>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel={loadError.requiresSignIn ? 'Sign in again' : 'Retry loading catches'}
+                onPress={loadError.requiresSignIn ? signIn : fetchCatches}
+                style={{
+                  backgroundColor: colors.filterChipActive,
+                  borderRadius: 999,
+                  paddingHorizontal: 24,
+                  paddingVertical: 12,
+                  marginTop: 20,
+                  borderWidth: 1,
+                  borderColor: colors.cardBorder,
+                }}
+              >
+                <Text style={{ color: colors.cardText, fontWeight: '800', fontSize: 14 }}>
+                  {loadError.requiresSignIn ? 'Sign In Again' : 'Try Again'}
+                </Text>
+              </TouchableOpacity>
             </View>
           ) : filtered.length === 0 ? (
             <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 40 }}>
               <Fish size={48} color="rgba(45,212,191,0.5)" />
               <Text
                 style={{
-                  color: 'rgba(255,255,255,0.65)',
+                  color: colors.cardTextMuted,
                   fontSize: 16,
                   fontWeight: '700',
                   marginTop: 16,
@@ -1304,10 +1377,10 @@ export default function CatchesScreen() {
                     paddingVertical: 12,
                     marginTop: 20,
                     borderWidth: 1,
-                    borderColor: cardBorder,
+                    borderColor: colors.cardBorder,
                   }}
                 >
-                  <Text style={{ color: '#FFF', fontWeight: '700', fontSize: 14 }}>
+                  <Text style={{ color: colors.cardText, fontWeight: '700', fontSize: 14 }}>
                     Identify a Fish
                   </Text>
                 </TouchableOpacity>
@@ -1332,7 +1405,7 @@ export default function CatchesScreen() {
                         <View
                           style={[
                             styles.card,
-                            { marginBottom: 14, overflow: 'hidden', padding: 0 },
+                            { backgroundColor: colors.card, borderColor: colors.cardBorder, marginBottom: 14, overflow: 'hidden', padding: 0 },
                           ]}
                         >
                           <View style={{ flexDirection: 'row' }}>
@@ -1353,7 +1426,7 @@ export default function CatchesScreen() {
                                   style={{
                                     fontSize: 16,
                                     fontWeight: '800',
-                                    color: '#FFF',
+                                    color: colors.cardText,
                                     flex: 1,
                                     marginRight: 6,
                                   }}
@@ -1388,11 +1461,11 @@ export default function CatchesScreen() {
                               </View>
                               <View style={{ flexDirection: 'row', gap: 12, marginTop: 6 }}>
                                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                                  <Ruler size={12} color={tealLight} />
+                                  <Ruler size={12} color={colors.teal} />
                                   <Text
                                     style={{
                                       fontSize: 12,
-                                      color: 'rgba(255,255,255,0.75)',
+                                      color: colors.cardText,
                                       fontWeight: '600',
                                       marginLeft: 4,
                                     }}
@@ -1401,11 +1474,11 @@ export default function CatchesScreen() {
                                   </Text>
                                 </View>
                                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                                  <Weight size={12} color={tealLight} />
+                                  <Weight size={12} color={colors.teal} />
                                   <Text
                                     style={{
                                       fontSize: 12,
-                                      color: 'rgba(255,255,255,0.75)',
+                                      color: colors.cardText,
                                       fontWeight: '600',
                                       marginLeft: 4,
                                     }}
@@ -1421,7 +1494,7 @@ export default function CatchesScreen() {
                                 <Text
                                   style={{
                                     fontSize: 11,
-                                    color: 'rgba(255,255,255,0.4)',
+                                    color: colors.cardTextMuted,
                                     marginLeft: 4,
                                   }}
                                 >
@@ -1442,7 +1515,7 @@ export default function CatchesScreen() {
                                   <Text
                                     style={{
                                       fontSize: 11,
-                                      color: 'rgba(255,255,255,0.4)',
+                                      color: colors.cardTextMuted,
                                       marginLeft: 4,
                                     }}
                                   >
@@ -1469,8 +1542,8 @@ export default function CatchesScreen() {
                                   gap: 4,
                                 }}
                               >
-                                <Pencil size={11} color={tealLight} />
-                                <Text style={{ fontSize: 11, color: tealLight, fontWeight: '700' }}>
+                                <Pencil size={11} color={colors.teal} />
+                                <Text style={{ fontSize: 11, color: colors.teal, fontWeight: '700' }}>
                                   Edit
                                 </Text>
                               </TouchableOpacity>
@@ -1490,8 +1563,8 @@ export default function CatchesScreen() {
                                   gap: 4,
                                 }}
                               >
-                                <Share2 size={11} color={tealLight} />
-                                <Text style={{ fontSize: 11, color: tealLight, fontWeight: '700' }}>
+                                <Share2 size={11} color={colors.teal} />
+                                <Text style={{ fontSize: 11, color: colors.teal, fontWeight: '700' }}>
                                   Share
                                 </Text>
                               </TouchableOpacity>
@@ -1538,18 +1611,18 @@ export default function CatchesScreen() {
         onRequestClose={closeEditCatch}
       >
         <View style={styles.modalOverlay}>
-          <View style={[styles.editSheet, { paddingBottom: insets.bottom + 20 }]}>
+          <View style={[styles.editSheet, { backgroundColor: colors.card, borderColor: colors.cardBorder, paddingBottom: insets.bottom + 20 }]}>
             <View style={styles.editHeader}>
               <View>
-                <Text style={styles.editTitle}>Edit Catch</Text>
-                <Text style={styles.editSubtitle}>Update the details in your catch log.</Text>
+                <Text style={[styles.editTitle, { color: colors.cardText }]}>Edit Catch</Text>
+                <Text style={[styles.editSubtitle, { color: colors.cardTextMuted }]}>Update the details in your catch log.</Text>
               </View>
               <TouchableOpacity
                 accessibilityRole="button"
                 accessibilityLabel="Close edit form"
                 onPress={closeEditCatch}
                 disabled={savingEdit || uploadingPhoto}
-                style={styles.editCloseButton}
+                style={[styles.editCloseButton, { backgroundColor: colors.inputBg, borderColor: colors.cardBorder }]}
               >
                 <X size={18} color="#FFF" />
               </TouchableOpacity>
@@ -1579,11 +1652,11 @@ export default function CatchesScreen() {
                     ]}
                   >
                     {uploadingPhoto ? (
-                      <ActivityIndicator color={tealLight} size="small" />
+                      <ActivityIndicator color={colors.teal} size="small" />
                     ) : (
-                      <Upload size={16} color={tealLight} />
+                      <Upload size={16} color={colors.teal} />
                     )}
-                    <Text style={{ color: tealLight, fontWeight: '700', fontSize: 13 }}>
+                    <Text style={{ color: colors.teal, fontWeight: '700', fontSize: 13 }}>
                       {uploadingPhoto ? 'Uploading photo…' : 'Photo Library'}
                     </Text>
                   </TouchableOpacity>
@@ -1598,11 +1671,11 @@ export default function CatchesScreen() {
                     ]}
                   >
                     {uploadingPhoto ? (
-                      <ActivityIndicator color={tealLight} size="small" />
+                      <ActivityIndicator color={colors.teal} size="small" />
                     ) : (
-                      <Camera size={16} color={tealLight} />
+                      <Camera size={16} color={colors.teal} />
                     )}
-                    <Text style={{ color: tealLight, fontWeight: '700', fontSize: 13 }}>
+                    <Text style={{ color: colors.teal, fontWeight: '700', fontSize: 13 }}>
                       Take Photo
                     </Text>
                   </TouchableOpacity>
@@ -1619,9 +1692,9 @@ export default function CatchesScreen() {
                 value={editDraft.species}
                 onChangeText={(species) => setEditDraft((current) => ({ ...current, species }))}
                 placeholder="Species name"
-                placeholderTextColor="rgba(255,255,255,0.35)"
+                placeholderTextColor={colors.textMuted}
                 autoCapitalize="words"
-                style={styles.editInput}
+                style={[styles.editInput, { backgroundColor: colors.inputBg, color: colors.cardText, borderColor: colors.cardBorder }]}
               />
 
               <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -1633,9 +1706,9 @@ export default function CatchesScreen() {
                       setEditDraft((current) => ({ ...current, estimated_length_in }))
                     }
                     placeholder="e.g. 18"
-                    placeholderTextColor="rgba(255,255,255,0.35)"
+                    placeholderTextColor={colors.textMuted}
                     keyboardType="decimal-pad"
-                    style={styles.editInput}
+                    style={[styles.editInput, { backgroundColor: colors.inputBg, color: colors.cardText, borderColor: colors.cardBorder }]}
                   />
                 </View>
                 <View style={{ flex: 1 }}>
@@ -1646,9 +1719,9 @@ export default function CatchesScreen() {
                       setEditDraft((current) => ({ ...current, estimated_weight_lb }))
                     }
                     placeholder="e.g. 3.5"
-                    placeholderTextColor="rgba(255,255,255,0.35)"
+                    placeholderTextColor={colors.textMuted}
                     keyboardType="decimal-pad"
-                    style={styles.editInput}
+                    style={[styles.editInput, { backgroundColor: colors.inputBg, color: colors.cardText, borderColor: colors.cardBorder }]}
                   />
                 </View>
               </View>
@@ -1669,7 +1742,7 @@ export default function CatchesScreen() {
                     >
                       <Text
                         style={{
-                          color: selected ? tealLight : 'rgba(255,255,255,0.65)',
+                          color: selected ? colors.teal : 'rgba(255,255,255,0.65)',
                           fontWeight: '700',
                           fontSize: 13,
                         }}
@@ -1688,8 +1761,8 @@ export default function CatchesScreen() {
                   setEditDraft((current) => ({ ...current, location_name }))
                 }
                 placeholder="Optional"
-                placeholderTextColor="rgba(255,255,255,0.35)"
-                style={styles.editInput}
+                placeholderTextColor={colors.textMuted}
+                style={[styles.editInput, { backgroundColor: colors.inputBg, color: colors.cardText, borderColor: colors.cardBorder }]}
               />
 
               {!!editError && (
@@ -1704,7 +1777,7 @@ export default function CatchesScreen() {
                   disabled={savingEdit || uploadingPhoto}
                   style={[styles.editActionButton, styles.editCancelButton]}
                 >
-                  <Text style={{ color: '#FFF', fontWeight: '700' }}>Cancel</Text>
+                  <Text style={{ color: colors.cardText, fontWeight: '700' }}>Cancel</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   onPress={saveCatchEdit}

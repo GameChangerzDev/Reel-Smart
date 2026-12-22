@@ -3,11 +3,8 @@ import { View, Text, TouchableOpacity } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, usePathname } from 'expo-router';
 import { Home, Map as MapIcon, Camera, CloudSun, MoreHorizontal } from 'lucide-react-native';
+import { useTheme } from '@/utils/useTheme';
 
-const teal = '#2DD4BF';
-const inactive = 'rgba(255,255,255,0.35)';
-const barBg = 'rgba(6, 14, 32, 0.97)';
-const borderColor = 'rgba(45, 212, 191, 0.2)';
 const ICON_SIZE = 22;
 
 const TABS = [
@@ -28,6 +25,11 @@ export default function BottomNavBar() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const pathname = usePathname();
+  const { isDark, colors } = useTheme();
+  const teal = colors.teal;
+  const inactive = colors.textMuted;
+  const barBg = isDark ? 'rgba(6,14,32,0.97)' : colors.headerBg;
+  const borderColor = colors.cardBorder;
 
   return (
     <View

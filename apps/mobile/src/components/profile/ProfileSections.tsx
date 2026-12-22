@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, TextInput, TouchableOpacity } from 'react-native';
 import { ChevronRight, Lock, Trophy, Fish, Calendar, Award, Compass } from 'lucide-react-native';
+import { useTheme } from '@/utils/useTheme';
 import {
   FishingStats,
   formatCatchDate,
@@ -23,15 +24,45 @@ export const PROFILE_COLORS = {
   subtleText: 'rgba(255, 255, 255, 0.48)',
 };
 
+function useProfileColors() {
+  const { isDark, colors } = useTheme();
+  return {
+    ...PROFILE_COLORS,
+    tealLight: isDark ? PROFILE_COLORS.tealLight : colors.teal,
+    teal: colors.teal,
+    cardBg: colors.card,
+    cardBorder: colors.cardBorder,
+    goldLight: isDark ? PROFILE_COLORS.goldLight : '#8A5B00',
+    goldBg: isDark ? PROFILE_COLORS.goldBg : '#FFF4D6',
+    goldBorder: isDark ? PROFILE_COLORS.goldBorder : '#E8C36A',
+    danger: isDark ? PROFILE_COLORS.danger : '#B42318',
+    mutedText: colors.textSub,
+    subtleText: colors.cardTextMuted,
+  };
+}
+
 export function SectionLabel({ label, subtitle }: { label: string; subtitle?: string }) {
+  const profileColors = useProfileColors();
+  const { isDark } = useTheme();
   return (
-    <View style={{ marginBottom: 10, paddingHorizontal: 2 }}>
+    <View
+      style={{
+        alignSelf: 'flex-start',
+        marginBottom: 10,
+        paddingHorizontal: isDark ? 2 : 12,
+        paddingVertical: isDark ? 0 : 7,
+        borderRadius: 999,
+        backgroundColor: isDark ? 'transparent' : 'rgba(247,253,251,0.94)',
+        borderWidth: isDark ? 0 : 1,
+        borderColor: isDark ? 'transparent' : '#FFFFFF',
+      }}
+    >
       <Text
         accessibilityRole="header"
         style={{
           fontSize: 11,
           fontWeight: '800',
-          color: PROFILE_COLORS.tealLight,
+          color: profileColors.tealLight,
           textTransform: 'uppercase',
           letterSpacing: 1.4,
         }}
@@ -39,7 +70,7 @@ export function SectionLabel({ label, subtitle }: { label: string; subtitle?: st
         {label}
       </Text>
       {subtitle ? (
-        <Text style={{ fontSize: 12, color: PROFILE_COLORS.subtleText, marginTop: 2 }}>
+        <Text style={{ fontSize: 12, color: profileColors.subtleText, marginTop: 2 }}>
           {subtitle}
         </Text>
       ) : null}
@@ -78,6 +109,8 @@ export function ProfileFieldRow({
   keyboardType?: 'default' | 'email-address' | 'phone-pad' | 'numbers-and-punctuation';
   autoCapitalize?: 'none' | 'sentences' | 'words';
 }) {
+  const profileColors = useProfileColors();
+  const { colors } = useTheme();
   const isEditable = editing && !readOnly && Boolean(onChangeText);
 
   return (
@@ -86,7 +119,7 @@ export function ProfileFieldRow({
         paddingHorizontal: 16,
         paddingVertical: 14,
         borderBottomWidth: noBorder ? 0 : 1,
-        borderColor: PROFILE_COLORS.cardBorder,
+        borderColor: profileColors.cardBorder,
       }}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 5 }}>
@@ -94,7 +127,7 @@ export function ProfileFieldRow({
         <Text
           style={{
             fontSize: 10,
-            color: PROFILE_COLORS.tealLight,
+            color: profileColors.tealLight,
             fontWeight: '700',
             textTransform: 'uppercase',
             letterSpacing: 0.6,
@@ -107,13 +140,13 @@ export function ProfileFieldRow({
           <View
             style={{
               marginLeft: 'auto',
-              backgroundColor: 'rgba(255,255,255,0.08)',
+              backgroundColor: colors.inputBg,
               borderRadius: 999,
               paddingHorizontal: 8,
               paddingVertical: 2,
             }}
           >
-            <Text style={{ color: 'rgba(255,255,255,0.48)', fontSize: 10, fontWeight: '600' }}>
+            <Text style={{ color: colors.textMuted, fontSize: 10, fontWeight: '600' }}>
               Read-only
             </Text>
           </View>
@@ -125,7 +158,7 @@ export function ProfileFieldRow({
           value={draftValue ?? ''}
           onChangeText={onChangeText}
           placeholder={placeholder}
-          placeholderTextColor="rgba(255,255,255,0.28)"
+          placeholderTextColor={colors.textMuted}
           multiline={multiline}
           numberOfLines={multiline ? 3 : 1}
           autoFocus={false}
@@ -134,10 +167,10 @@ export function ProfileFieldRow({
           accessibilityLabel={label}
           style={{
             fontSize: 15,
-            color: '#FFF',
+            color: colors.cardText,
             marginTop: 2,
             borderBottomWidth: 1.5,
-            borderColor: errorText ? PROFILE_COLORS.danger : PROFILE_COLORS.gold,
+            borderColor: errorText ? profileColors.danger : profileColors.gold,
             paddingBottom: 6,
             minHeight: multiline ? 60 : 38,
           }}
@@ -146,7 +179,7 @@ export function ProfileFieldRow({
         <Text
           style={{
             fontSize: 15,
-            color: value ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.34)',
+            color: value ? colors.cardText : colors.textMuted,
             marginTop: 2,
             lineHeight: 21,
           }}
@@ -158,12 +191,12 @@ export function ProfileFieldRow({
       {errorText ? (
         <Text
           accessibilityRole="alert"
-          style={{ color: PROFILE_COLORS.danger, fontSize: 12, marginTop: 6, fontWeight: '600' }}
+          style={{ color: profileColors.danger, fontSize: 12, marginTop: 6, fontWeight: '600' }}
         >
           {errorText}
         </Text>
       ) : helperText ? (
-        <Text style={{ color: PROFILE_COLORS.subtleText, fontSize: 11, marginTop: 4 }}>
+        <Text style={{ color: profileColors.subtleText, fontSize: 11, marginTop: 4 }}>
           {helperText}
         </Text>
       ) : null}
@@ -172,14 +205,16 @@ export function ProfileFieldRow({
 }
 
 export function FishingStatsGrid({ stats }: { stats: FishingStats }) {
+  const profileColors = useProfileColors();
+  const { colors } = useTheme();
   const cards = [
     {
       key: 'catches',
       label: 'Total Catches',
       value: String(stats.total),
       sub: stats.total === 1 ? '1 logged catch' : `${stats.total} logged catches`,
-      icon: <Fish size={18} color={PROFILE_COLORS.tealLight} />,
-      accent: PROFILE_COLORS.tealLight,
+      icon: <Fish size={18} color={profileColors.tealLight} />,
+      accent: profileColors.tealLight,
       isGold: false,
     },
     {
@@ -187,8 +222,8 @@ export function FishingStatsGrid({ stats }: { stats: FishingStats }) {
       label: 'Species ID’d',
       value: String(stats.species),
       sub: stats.species > 0 ? 'Unique species' : 'Log a catch to start',
-      icon: <Award size={18} color={PROFILE_COLORS.tealLight} />,
-      accent: PROFILE_COLORS.tealLight,
+      icon: <Award size={18} color={profileColors.tealLight} />,
+      accent: profileColors.tealLight,
       isGold: false,
     },
     {
@@ -196,8 +231,8 @@ export function FishingStatsGrid({ stats }: { stats: FishingStats }) {
       label: 'Fishing Trips',
       value: String(stats.trips),
       sub: stats.trips === 1 ? '1 day on the water' : `${stats.trips} days on the water`,
-      icon: <Calendar size={18} color={PROFILE_COLORS.tealLight} />,
-      accent: PROFILE_COLORS.tealLight,
+      icon: <Calendar size={18} color={profileColors.tealLight} />,
+      accent: profileColors.tealLight,
       isGold: false,
     },
     {
@@ -207,8 +242,8 @@ export function FishingStatsGrid({ stats }: { stats: FishingStats }) {
       sub: stats.personalBest
         ? [stats.personalBest.species, stats.personalBest.dateDisplay].filter(Boolean).join(' · ')
         : 'No weighted catch yet',
-      icon: <Trophy size={18} color={PROFILE_COLORS.goldLight} />,
-      accent: PROFILE_COLORS.goldLight,
+      icon: <Trophy size={18} color={profileColors.goldLight} />,
+      accent: profileColors.goldLight,
       isGold: true,
     },
   ];
@@ -223,11 +258,11 @@ export function FishingStatsGrid({ stats }: { stats: FishingStats }) {
           style={{
             flexBasis: '48%',
             flexGrow: 1,
-            backgroundColor: card.isGold ? 'rgba(28, 20, 6, 0.84)' : PROFILE_COLORS.cardBg,
+            backgroundColor: card.isGold ? (colors.bg === '#040B1C' ? 'rgba(28, 20, 6, 0.84)' : '#FFFAEB') : profileColors.cardBg,
             borderRadius: 16,
             padding: 14,
             borderWidth: 1.25,
-            borderColor: card.isGold ? PROFILE_COLORS.goldBorder : PROFILE_COLORS.cardBorder,
+            borderColor: card.isGold ? profileColors.goldBorder : profileColors.cardBorder,
             minHeight: 108,
             justifyContent: 'space-between',
           }}
@@ -237,7 +272,7 @@ export function FishingStatsGrid({ stats }: { stats: FishingStats }) {
               style={{
                 fontSize: 10,
                 fontWeight: '800',
-                color: card.isGold ? PROFILE_COLORS.goldLight : PROFILE_COLORS.tealLight,
+                color: card.isGold ? profileColors.goldLight : profileColors.tealLight,
                 textTransform: 'uppercase',
                 letterSpacing: 0.7,
               }}
@@ -261,7 +296,7 @@ export function FishingStatsGrid({ stats }: { stats: FishingStats }) {
             numberOfLines={2}
             style={{
               fontSize: 11,
-              color: card.isGold ? 'rgba(253, 230, 138, 0.78)' : PROFILE_COLORS.subtleText,
+              color: card.isGold ? (colors.bg === '#040B1C' ? 'rgba(253, 230, 138, 0.78)' : '#6D5A28') : profileColors.subtleText,
               marginTop: 4,
               lineHeight: 15,
             }}
@@ -283,15 +318,17 @@ export function CatchHistoryCard({
   metricUnits: boolean;
   onOpenCatches: () => void;
 }) {
+  const profileColors = useProfileColors();
+  const { colors } = useTheme();
   const recent = catches.slice(0, 3);
 
   return (
     <View
       style={{
-        backgroundColor: PROFILE_COLORS.cardBg,
+        backgroundColor: profileColors.cardBg,
         borderRadius: 16,
         borderWidth: 1,
-        borderColor: PROFILE_COLORS.cardBorder,
+        borderColor: profileColors.cardBorder,
         overflow: 'hidden',
       }}
     >
@@ -302,22 +339,22 @@ export function CatchHistoryCard({
               width: 48,
               height: 48,
               borderRadius: 24,
-              backgroundColor: 'rgba(45,212,191,0.14)',
+              backgroundColor: colors.inputBg,
               alignItems: 'center',
               justifyContent: 'center',
               marginBottom: 10,
               borderWidth: 1,
-              borderColor: PROFILE_COLORS.cardBorder,
+              borderColor: profileColors.cardBorder,
             }}
           >
-            <Compass size={22} color={PROFILE_COLORS.tealLight} />
+            <Compass size={22} color={profileColors.tealLight} />
           </View>
-          <Text style={{ color: '#FFF', fontSize: 15, fontWeight: '800', textAlign: 'center' }}>
+          <Text style={{ color: colors.cardText, fontSize: 15, fontWeight: '800', textAlign: 'center' }}>
             Your fishing log is ready
           </Text>
           <Text
             style={{
-              color: PROFILE_COLORS.subtleText,
+              color: profileColors.subtleText,
               fontSize: 13,
               textAlign: 'center',
               marginTop: 4,
@@ -332,7 +369,7 @@ export function CatchHistoryCard({
             accessibilityLabel="Log your first catch"
             style={{
               marginTop: 14,
-              backgroundColor: PROFILE_COLORS.teal,
+              backgroundColor: profileColors.teal,
               borderRadius: 999,
               paddingHorizontal: 18,
               paddingVertical: 11,
@@ -340,7 +377,7 @@ export function CatchHistoryCard({
               justifyContent: 'center',
             }}
           >
-            <Text style={{ color: '#FFF', fontSize: 13, fontWeight: '800' }}>
+            <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '800' }}>
               Log Your First Catch
             </Text>
           </TouchableOpacity>
@@ -362,7 +399,7 @@ export function CatchHistoryCard({
                   paddingHorizontal: 16,
                   paddingVertical: 13,
                   borderBottomWidth: 1,
-                  borderColor: PROFILE_COLORS.cardBorder,
+                  borderColor: profileColors.cardBorder,
                   gap: 12,
                 }}
               >
@@ -371,20 +408,20 @@ export function CatchHistoryCard({
                     width: 38,
                     height: 38,
                     borderRadius: 12,
-                    backgroundColor: 'rgba(45,212,191,0.12)',
+                    backgroundColor: colors.inputBg,
                     alignItems: 'center',
                     justifyContent: 'center',
                     borderWidth: 1,
-                    borderColor: PROFILE_COLORS.cardBorder,
+                    borderColor: profileColors.cardBorder,
                   }}
                 >
-                  <Fish size={18} color={PROFILE_COLORS.tealLight} />
+                  <Fish size={18} color={profileColors.tealLight} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={{ color: '#FFF', fontSize: 14, fontWeight: '700' }}>
+                  <Text style={{ color: colors.cardText, fontSize: 14, fontWeight: '700' }}>
                     {item.species || 'Logged Catch'}
                   </Text>
-                  <Text style={{ color: PROFILE_COLORS.subtleText, fontSize: 12, marginTop: 2 }}>
+                  <Text style={{ color: profileColors.subtleText, fontSize: 12, marginTop: 2 }}>
                     {meta || item.location_name || 'Saved in catch log'}
                   </Text>
                 </View>
@@ -402,13 +439,13 @@ export function CatchHistoryCard({
               paddingHorizontal: 16,
               paddingVertical: 14,
               minHeight: 48,
-              backgroundColor: 'rgba(45,212,191,0.08)',
+              backgroundColor: colors.inputBg,
             }}
           >
-            <Text style={{ color: PROFILE_COLORS.tealLight, fontSize: 13, fontWeight: '800' }}>
+            <Text style={{ color: profileColors.tealLight, fontSize: 13, fontWeight: '800' }}>
               View All {catches.length} Saved {catches.length === 1 ? 'Catch' : 'Catches'}
             </Text>
-            <ChevronRight size={16} color={PROFILE_COLORS.tealLight} />
+            <ChevronRight size={16} color={profileColors.tealLight} />
           </TouchableOpacity>
         </>
       )}
@@ -438,6 +475,8 @@ export function AchievementsShowcaseCard({
   pct: number;
   onPress: () => void;
 }) {
+  const profileColors = useProfileColors();
+  const { colors } = useTheme();
   const earnedPreview = unlocked.slice(-3).reverse();
   const upcomingPreview = locked.slice(0, 2);
 
@@ -448,10 +487,10 @@ export function AchievementsShowcaseCard({
       accessibilityRole="button"
       accessibilityLabel="View all achievements"
       style={{
-        backgroundColor: PROFILE_COLORS.cardBg,
+        backgroundColor: profileColors.cardBg,
         borderRadius: 16,
         borderWidth: 1,
-        borderColor: isSubscribed ? PROFILE_COLORS.goldBorder : PROFILE_COLORS.cardBorder,
+        borderColor: isSubscribed ? profileColors.goldBorder : profileColors.cardBorder,
         padding: 16,
       }}
     >
@@ -461,27 +500,27 @@ export function AchievementsShowcaseCard({
             width: 44,
             height: 44,
             borderRadius: 22,
-            backgroundColor: isSubscribed ? PROFILE_COLORS.goldBg : 'rgba(255,255,255,0.08)',
+            backgroundColor: isSubscribed ? profileColors.goldBg : colors.inputBg,
             alignItems: 'center',
             justifyContent: 'center',
             borderWidth: 1.5,
-            borderColor: isSubscribed ? PROFILE_COLORS.goldBorder : PROFILE_COLORS.cardBorder,
+            borderColor: isSubscribed ? profileColors.goldBorder : profileColors.cardBorder,
           }}
         >
           {isSubscribed ? (
-            <Trophy size={22} color={PROFILE_COLORS.goldLight} fill="rgba(252,211,77,0.25)" />
+            <Trophy size={22} color={profileColors.goldLight} fill="rgba(252,211,77,0.25)" />
           ) : (
-            <Lock size={20} color="rgba(255,255,255,0.4)" />
+            <Lock size={20} color={colors.textMuted} />
           )}
         </View>
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-            <Text style={{ color: '#FFF', fontWeight: '800', fontSize: 15 }}>
+            <Text style={{ color: colors.cardText, fontWeight: '800', fontSize: 15 }}>
               {isSubscribed ? `${unlocked.length} / ${totalCount} Earned` : 'Pro Achievements'}
             </Text>
             <Text
               style={{
-                color: isSubscribed ? PROFILE_COLORS.goldLight : 'rgba(255,255,255,0.35)',
+                color: isSubscribed ? profileColors.goldLight : colors.textMuted,
                 fontWeight: '800',
                 fontSize: 14,
               }}
@@ -489,19 +528,19 @@ export function AchievementsShowcaseCard({
               {isSubscribed ? `${pct}%` : 'Locked'}
             </Text>
           </View>
-          <Text style={{ color: PROFILE_COLORS.subtleText, fontSize: 12, marginTop: 2 }}>
+          <Text style={{ color: profileColors.subtleText, fontSize: 12, marginTop: 2 }}>
             {isSubscribed
               ? 'Tap to view all earned and upcoming badges'
               : 'Upgrade to Reel-Smart Pro to unlock angler badges'}
           </Text>
         </View>
-        <ChevronRight size={16} color="rgba(255,255,255,0.35)" />
+        <ChevronRight size={16} color={colors.textMuted} />
       </View>
 
       <View
         style={{
           height: 7,
-          backgroundColor: 'rgba(255,255,255,0.1)',
+          backgroundColor: colors.inputBg,
           borderRadius: 4,
           overflow: 'hidden',
         }}
@@ -510,7 +549,7 @@ export function AchievementsShowcaseCard({
           style={{
             height: '100%',
             width: isSubscribed ? `${pct}%` : '0%',
-            backgroundColor: PROFILE_COLORS.goldLight,
+            backgroundColor: profileColors.goldLight,
             borderRadius: 4,
           }}
         />
@@ -522,7 +561,7 @@ export function AchievementsShowcaseCard({
             style={{
               fontSize: 10,
               fontWeight: '800',
-              color: PROFILE_COLORS.goldLight,
+              color: profileColors.goldLight,
               textTransform: 'uppercase',
               letterSpacing: 0.8,
             }}
@@ -536,20 +575,20 @@ export function AchievementsShowcaseCard({
                 flexDirection: 'row',
                 alignItems: 'center',
                 gap: 10,
-                backgroundColor: 'rgba(245,158,11,0.1)',
+                backgroundColor: profileColors.goldBg,
                 borderRadius: 12,
                 paddingHorizontal: 12,
                 paddingVertical: 10,
                 borderWidth: 1,
-                borderColor: 'rgba(245,158,11,0.32)',
+                borderColor: profileColors.goldBorder,
               }}
             >
               <Text style={{ fontSize: 18 }}>{badge.emoji}</Text>
               <View style={{ flex: 1 }}>
-                <Text style={{ color: '#FFF', fontSize: 13, fontWeight: '700' }}>
+                <Text style={{ color: colors.cardText, fontSize: 13, fontWeight: '700' }}>
                   {badge.title}
                 </Text>
-                <Text style={{ color: 'rgba(253,230,138,0.75)', fontSize: 11, marginTop: 1 }}>
+                <Text style={{ color: colors.cardTextMuted, fontSize: 11, marginTop: 1 }}>
                   {badge.description}
                 </Text>
               </View>
@@ -564,7 +603,7 @@ export function AchievementsShowcaseCard({
             style={{
               fontSize: 10,
               fontWeight: '800',
-              color: 'rgba(255,255,255,0.45)',
+              color: colors.textMuted,
               textTransform: 'uppercase',
               letterSpacing: 0.8,
             }}
@@ -578,25 +617,25 @@ export function AchievementsShowcaseCard({
                 flexDirection: 'row',
                 alignItems: 'center',
                 gap: 10,
-                backgroundColor: 'rgba(255,255,255,0.04)',
+                backgroundColor: colors.inputBg,
                 borderRadius: 12,
                 paddingHorizontal: 12,
                 paddingVertical: 9,
                 borderWidth: 1,
-                borderColor: 'rgba(255,255,255,0.08)',
+                borderColor: profileColors.cardBorder,
               }}
             >
-              <Lock size={15} color="rgba(255,255,255,0.35)" />
+              <Lock size={15} color={colors.textMuted} />
               <View style={{ flex: 1 }}>
-                <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 13, fontWeight: '700' }}>
+                <Text style={{ color: colors.cardText, fontSize: 13, fontWeight: '700' }}>
                   {badge.title}
                 </Text>
-                <Text style={{ color: 'rgba(255,255,255,0.4)', fontSize: 11, marginTop: 1 }}>
+                <Text style={{ color: colors.textMuted, fontSize: 11, marginTop: 1 }}>
                   {badge.description}
                 </Text>
               </View>
               {isSubscribed ? (
-                <Text style={{ color: 'rgba(255,255,255,0.45)', fontSize: 11, fontWeight: '700' }}>
+                <Text style={{ color: colors.textMuted, fontSize: 11, fontWeight: '700' }}>
                   {Math.min(badge.current, badge.requirement)}/{badge.requirement}
                 </Text>
               ) : null}

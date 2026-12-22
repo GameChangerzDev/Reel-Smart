@@ -1,17 +1,17 @@
 import React from 'react';
-import { View, Text, ScrollView } from 'react-native';
+import { View, Text, ScrollView, Pressable } from 'react-native';
 import { Image } from 'expo-image';
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ruler, Weight, MapPin, Fish, Clock, Sun, AlertCircle, Leaf } from 'lucide-react-native';
+import { ArrowLeft, Ruler, Weight, MapPin, Fish, Clock, Sun, AlertCircle, Leaf } from 'lucide-react-native';
 import { getSpeciesById } from '@/data/species';
+import { useTheme } from '@/utils/useTheme';
+import CoralBackground from '@/components/CoralBackground';
 
-const cardBg = 'rgba(8, 20, 45, 0.75)';
-const cardBorder = 'rgba(45, 212, 191, 0.28)';
-const tealLight = '#2DD4BF';
-const pageBg = '#05101E';
+const UNDERWATER_BG = require('../../../assets/images/underwater-reef.jpg');
 
 function InfoRow({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
+  const { colors } = useTheme();
   return (
     <View
       style={{
@@ -19,7 +19,7 @@ function InfoRow({ icon, label, value }: { icon: React.ReactNode; label: string;
         alignItems: 'flex-start',
         paddingVertical: 12,
         borderBottomWidth: 1,
-        borderColor: cardBorder,
+        borderColor: colors.cardBorder,
       }}
     >
       <View style={{ marginRight: 12, marginTop: 1 }}>{icon}</View>
@@ -27,7 +27,7 @@ function InfoRow({ icon, label, value }: { icon: React.ReactNode; label: string;
         <Text
           style={{
             fontSize: 10,
-            color: tealLight,
+            color: colors.teal,
             fontWeight: '700',
             textTransform: 'uppercase',
             letterSpacing: 0.5,
@@ -36,7 +36,7 @@ function InfoRow({ icon, label, value }: { icon: React.ReactNode; label: string;
         >
           {label}
         </Text>
-        <Text style={{ fontSize: 14, color: 'rgba(255,255,255,0.82)', lineHeight: 20 }}>
+        <Text style={{ fontSize: 14, color: colors.cardText, lineHeight: 20 }}>
           {value}
         </Text>
       </View>
@@ -45,17 +45,18 @@ function InfoRow({ icon, label, value }: { icon: React.ReactNode; label: string;
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  const { colors } = useTheme();
   return (
     <View style={{ marginHorizontal: 16, marginBottom: 22 }}>
-      <Text style={{ fontSize: 15, fontWeight: '700', color: '#FFF', marginBottom: 10 }}>
+      <Text style={{ fontSize: 15, fontWeight: '700', color: colors.cardText, marginBottom: 10 }}>
         {title}
       </Text>
       <View
         style={{
-          backgroundColor: cardBg,
+          backgroundColor: colors.card,
           borderRadius: 14,
           borderWidth: 1,
-          borderColor: cardBorder,
+          borderColor: colors.cardBorder,
           overflow: 'hidden',
         }}
       >
@@ -67,15 +68,25 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 export default function SpeciesDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { colors, isDark } = useTheme();
   const species = getSpeciesById(id);
 
   if (!species) {
     return (
       <View
-        style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: pageBg }}
+        style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.bg }}
       >
-        <Text style={{ color: 'rgba(255,255,255,0.55)' }}>Species not found.</Text>
+        {isDark ? (
+          <>
+            <Image source={UNDERWATER_BG} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} contentFit="cover" />
+            <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(4,11,28,0.56)' }} />
+          </>
+        ) : (
+          <CoralBackground />
+        )}
+        <Text style={{ color: colors.textMuted }}>Species not found.</Text>
       </View>
     );
   }
@@ -89,7 +100,15 @@ export default function SpeciesDetailScreen() {
         : '#F87171';
 
   return (
-    <View style={{ flex: 1, backgroundColor: pageBg }}>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      {isDark ? (
+        <>
+          <Image source={UNDERWATER_BG} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} contentFit="cover" cachePolicy="memory-disk" />
+          <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(4,11,28,0.56)' }} />
+        </>
+      ) : (
+        <CoralBackground />
+      )}
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
@@ -111,6 +130,34 @@ export default function SpeciesDetailScreen() {
               backgroundColor: 'rgba(5,16,30,0.7)',
             }}
           />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Back to species guide"
+            hitSlop={8}
+            onPress={() => {
+              if (router.canGoBack()) {
+                router.back();
+              } else {
+                router.replace('/species-guide' as any);
+              }
+            }}
+            style={{
+              position: 'absolute',
+              top: insets.top + 12,
+              left: 16,
+              width: 44,
+              height: 44,
+              borderRadius: 22,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: 'rgba(4,11,28,0.76)',
+              borderWidth: 1,
+              borderColor: 'rgba(255,255,255,0.28)',
+              zIndex: 2,
+            }}
+          >
+            <ArrowLeft size={22} color="#FFFFFF" />
+          </Pressable>
           {/* Water type badge (top right) */}
           <View
             style={{
@@ -149,7 +196,7 @@ export default function SpeciesDetailScreen() {
 
         {/* Description */}
         <View style={{ marginHorizontal: 16, marginTop: 20, marginBottom: 22 }}>
-          <Text style={{ fontSize: 14, color: 'rgba(255,255,255,0.72)', lineHeight: 22 }}>
+          <Text style={{ fontSize: 14, color: colors.cardText, lineHeight: 22 }}>
             {species.description}
           </Text>
           <View
@@ -174,7 +221,7 @@ export default function SpeciesDetailScreen() {
             >
               💡 FUN FACT
             </Text>
-            <Text style={{ fontSize: 13, color: 'rgba(255,255,255,0.7)', lineHeight: 19 }}>
+            <Text style={{ fontSize: 13, color: colors.cardText, lineHeight: 19 }}>
               {species.funFact}
             </Text>
           </View>
@@ -182,24 +229,24 @@ export default function SpeciesDetailScreen() {
 
         {/* Size stats */}
         <View style={{ marginHorizontal: 16, marginBottom: 22 }}>
-          <Text style={{ fontSize: 15, fontWeight: '700', color: '#FFF', marginBottom: 10 }}>
+          <Text style={{ fontSize: 15, fontWeight: '700', color: colors.cardText, marginBottom: 10 }}>
             📏 Size Reference
           </Text>
           <View style={{ flexDirection: 'row', gap: 12 }}>
             <View
               style={{
                 flex: 1,
-                backgroundColor: cardBg,
+                backgroundColor: colors.card,
                 borderRadius: 12,
                 padding: 16,
                 borderWidth: 1,
-                borderColor: cardBorder,
+                borderColor: colors.cardBorder,
               }}
             >
               <Text
                 style={{
                   fontSize: 10,
-                  color: tealLight,
+                  color: colors.teal,
                   fontWeight: '700',
                   textTransform: 'uppercase',
                   letterSpacing: 0.5,
@@ -208,14 +255,14 @@ export default function SpeciesDetailScreen() {
                 Average Size
               </Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 8 }}>
-                <Ruler size={14} color={tealLight} />
-                <Text style={{ fontSize: 14, fontWeight: '600', color: '#FFF', marginLeft: 6 }}>
+                <Ruler size={14} color={colors.teal} />
+                <Text style={{ fontSize: 14, fontWeight: '600', color: colors.cardText, marginLeft: 6 }}>
                   {species.averageSize.length}
                 </Text>
               </View>
               <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
-                <Weight size={14} color={tealLight} />
-                <Text style={{ fontSize: 14, fontWeight: '600', color: '#FFF', marginLeft: 6 }}>
+                <Weight size={14} color={colors.teal} />
+                <Text style={{ fontSize: 14, fontWeight: '600', color: colors.cardText, marginLeft: 6 }}>
                   {species.averageSize.weight}
                 </Text>
               </View>
@@ -243,17 +290,17 @@ export default function SpeciesDetailScreen() {
               </Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 8 }}>
                 <Ruler size={14} color={species.accentColor} />
-                <Text style={{ fontSize: 14, fontWeight: '700', color: '#FFF', marginLeft: 6 }}>
+                <Text style={{ fontSize: 14, fontWeight: '700', color: colors.cardText, marginLeft: 6 }}>
                   {species.recordSize.length}
                 </Text>
               </View>
               <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
                 <Weight size={14} color={species.accentColor} />
-                <Text style={{ fontSize: 14, fontWeight: '700', color: '#FFF', marginLeft: 6 }}>
+                <Text style={{ fontSize: 14, fontWeight: '700', color: colors.cardText, marginLeft: 6 }}>
                   {species.recordSize.weight}
                 </Text>
               </View>
-              <Text style={{ fontSize: 10, color: 'rgba(255,255,255,0.4)', marginTop: 6 }}>
+              <Text style={{ fontSize: 10, color: colors.cardTextMuted, marginTop: 6 }}>
                 {species.recordSize.location} ({species.recordSize.year})
               </Text>
             </View>
@@ -270,7 +317,7 @@ export default function SpeciesDetailScreen() {
                 alignItems: 'flex-start',
                 padding: 14,
                 borderBottomWidth: i < species.identificationTips.length - 1 ? 1 : 0,
-                borderColor: cardBorder,
+                borderColor: colors.cardBorder,
               }}
             >
               <View
@@ -288,7 +335,7 @@ export default function SpeciesDetailScreen() {
                 <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '700' }}>{i + 1}</Text>
               </View>
               <Text
-                style={{ flex: 1, fontSize: 14, color: 'rgba(255,255,255,0.75)', lineHeight: 20 }}
+                style={{ flex: 1, fontSize: 14, color: colors.cardText, lineHeight: 20 }}
               >
                 {tip}
               </Text>
@@ -299,7 +346,7 @@ export default function SpeciesDetailScreen() {
         <Section title="🏞️ Habitat">
           <View style={{ padding: 16 }}>
             <InfoRow
-              icon={<MapPin size={16} color={tealLight} />}
+              icon={<MapPin size={16} color={colors.teal} />}
               label="Environment"
               value={species.habitat}
             />
@@ -309,17 +356,17 @@ export default function SpeciesDetailScreen() {
         <Section title="🎣 Fishing Guide">
           <View style={{ padding: 16 }}>
             <InfoRow
-              icon={<Fish size={16} color={tealLight} />}
+              icon={<Fish size={16} color={colors.teal} />}
               label="Preferred Bait & Lures"
               value={species.preferredBait.join(' · ')}
             />
             <InfoRow
-              icon={<Sun size={16} color={tealLight} />}
+              icon={<Sun size={16} color={colors.teal} />}
               label="Best Season"
               value={species.bestSeason.join(', ')}
             />
             <InfoRow
-              icon={<Clock size={16} color={tealLight} />}
+              icon={<Clock size={16} color={colors.teal} />}
               label="Best Fishing Times"
               value={species.bestTimes.join('\n')}
             />
@@ -329,7 +376,7 @@ export default function SpeciesDetailScreen() {
         <Section title="⚖️ Regulations & Conservation">
           <View style={{ padding: 16 }}>
             <InfoRow
-              icon={<AlertCircle size={16} color={tealLight} />}
+              icon={<AlertCircle size={16} color={colors.teal} />}
               label="Regulations"
               value={species.regulations}
             />
@@ -339,7 +386,7 @@ export default function SpeciesDetailScreen() {
                 <Text
                   style={{
                     fontSize: 10,
-                    color: tealLight,
+                    color: colors.teal,
                     fontWeight: '700',
                     textTransform: 'uppercase',
                     letterSpacing: 0.5,

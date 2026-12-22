@@ -108,6 +108,35 @@ jest.mock('@/components/StripeUpgradeWebView', () => ({
   default: () => null,
 }));
 
+jest.mock('@/components/CoralBackground', () => ({
+  __esModule: true,
+  default: () => null,
+}));
+
+jest.mock('@/utils/useTheme', () => ({
+  useTheme: () => ({
+    isDark: true,
+    colors: {
+      bg: '#040B1C',
+      card: 'rgba(8,20,45,0.68)',
+      cardBorder: 'rgba(45,212,191,0.28)',
+      text: '#FFFFFF',
+      cardText: '#FFFFFF',
+      cardTextMuted: 'rgba(255,255,255,0.5)',
+      textSub: 'rgba(165,243,252,0.8)',
+      textMuted: 'rgba(255,255,255,0.45)',
+      teal: '#2DD4BF',
+      overlay: 'rgba(4,11,28,0.52)',
+      inputBg: 'rgba(8,20,45,0.65)',
+      filterChip: 'rgba(255,255,255,0.06)',
+      filterChipActive: 'rgba(45,212,191,0.18)',
+      switchTrackOff: 'rgba(255,255,255,0.15)',
+      headerBg: 'rgba(4,11,28,0.9)',
+      shadow: '#000',
+    },
+  }),
+}));
+
 import PaywallScreen from '../../app/paywall';
 import UpgradeSheet from '../../components/UpgradeSheet';
 

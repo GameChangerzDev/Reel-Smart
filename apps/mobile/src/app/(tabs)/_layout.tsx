@@ -6,11 +6,11 @@ import { useTheme } from '@/utils/useTheme';
 const ICON_SIZE = 22;
 
 export default function TabLayout() {
-  const { isDark } = useTheme();
+  const { isDark, colors } = useTheme();
 
-  const tabBarBg = isDark ? 'rgba(6,14,32,0.96)' : 'rgba(5,50,90,0.94)';
-  const tabBarBorder = isDark ? 'rgba(45,212,191,0.2)' : 'rgba(45,212,191,0.35)';
-  const inactiveColor = isDark ? 'rgba(255,255,255,0.35)' : 'rgba(165,243,252,0.55)';
+  const tabBarBg = isDark ? 'rgba(6,14,32,0.96)' : colors.headerBg;
+  const tabBarBorder = colors.cardBorder;
+  const inactiveColor = colors.textMuted;
 
   return (
     <Tabs
@@ -23,7 +23,7 @@ export default function TabLayout() {
           paddingTop: 8,
           paddingBottom: 8,
         },
-        tabBarActiveTintColor: '#2DD4BF',
+        tabBarActiveTintColor: colors.teal,
         tabBarInactiveTintColor: inactiveColor,
         tabBarLabelStyle: { fontSize: 10, fontWeight: '600', marginTop: 2 },
         tabBarItemStyle: { paddingVertical: 0 },

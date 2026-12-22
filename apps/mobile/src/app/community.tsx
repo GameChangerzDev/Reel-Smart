@@ -39,9 +39,9 @@ import { formatDistanceToNow } from 'date-fns';
 import { useTheme } from '@/utils/useTheme';
 import { useAuth } from '@/utils/auth/useAuth';
 import LogoBadge from '@/components/LogoBadge';
-import AnimatedCoral from '@/components/AnimatedCoral';
+import { AnimatedFishOverlay } from '@/components/CoralBackground';
 
-const UNDERWATER_BG = `${process.env.EXPO_PUBLIC_APP_URL}/anything-uploads/67fc405a-0bd4-4a2a-b166-9ea82c079619.jpg`;
+const UNDERWATER_BG = require('../../assets/images/underwater-reef.jpg');
 const BASE = process.env.EXPO_PUBLIC_APP_URL ?? '';
 const FB_PAGE_URL = 'https://www.facebook.com/profile.php?id=61593363863160';
 
@@ -1137,7 +1137,7 @@ export default function CommunityScreen() {
       {isDark && (
         <>
           <Image
-            source={{ uri: UNDERWATER_BG }}
+            source={UNDERWATER_BG}
             style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
             contentFit="cover"
             cachePolicy="memory-disk"
@@ -1154,7 +1154,7 @@ export default function CommunityScreen() {
             }}
             pointerEvents="none"
           />
-          <AnimatedCoral />
+          <AnimatedFishOverlay palette="dark" />
         </>
       )}
 

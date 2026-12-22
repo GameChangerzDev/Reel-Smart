@@ -36,8 +36,10 @@ import {
 } from '@/utils/iap/useInAppPurchase';
 import { useAuthStore } from '@/utils/auth/store';
 import StripeUpgradeWebView from '@/components/StripeUpgradeWebView';
+import CoralBackground from '@/components/CoralBackground';
+import { useTheme } from '@/utils/useTheme';
 
-const UNDERWATER_BG = `${process.env.EXPO_PUBLIC_APP_URL}/anything-uploads/67fc405a-0bd4-4a2a-b166-9ea82c079619.jpg`;
+const UNDERWATER_BG = require('../../assets/images/underwater-reef.jpg');
 
 const teal = '#0D9488';
 const tealLight = '#2DD4BF';
@@ -139,6 +141,7 @@ function annualPerMonth(priceString: string, priceAmountMicros: number | undefin
 }
 
 export default function PaywallScreen() {
+  const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   // Allow callers to deep-link to a pre-selected plan:
@@ -306,7 +309,7 @@ export default function PaywallScreen() {
   if (Platform.OS === 'web') {
     const pricingURL = `${process.env.EXPO_PUBLIC_APP_URL}/pricing`;
     return (
-      <View style={{ flex: 1, backgroundColor: '#04080d' }}>
+      <View style={{ flex: 1, backgroundColor: colors.bg }}>
         {/* @ts-ignore */}
         <iframe
           src={pricingURL}
@@ -401,7 +404,7 @@ export default function PaywallScreen() {
     // Loading: SDK ready, offerings still coming in from Play Billing
     if (offeringsState === 'loading' || !isReady) {
       return (
-        <View style={[styles.priceCard, { alignItems: 'center', gap: 16, paddingVertical: 28 }]}>
+        <View style={[styles.priceCard, { backgroundColor: colors.card, borderColor: colors.cardBorder, alignItems: 'center', gap: 16, paddingVertical: 28 }]}>
           <ActivityIndicator color="#2DD4BF" size="large" />
           <Text
             style={{
@@ -442,10 +445,10 @@ export default function PaywallScreen() {
     // Error: timed out waiting for offerings
     if (offeringsState === 'error') {
       return (
-        <View style={[styles.priceCard, { alignItems: 'center', gap: 14 }]}>
+        <View style={[styles.priceCard, { backgroundColor: colors.card, borderColor: colors.cardBorder, alignItems: 'center', gap: 14 }]}>
           <Text
             style={{
-              color: 'rgba(255,255,255,0.65)',
+              color: colors.cardTextMuted,
               fontSize: 13,
               textAlign: 'center',
               lineHeight: 19,
@@ -519,7 +522,7 @@ export default function PaywallScreen() {
         <TouchableOpacity
           onPress={() => setSelectedPlan('annual')}
           activeOpacity={0.85}
-          style={[styles.planCard, selectedPlan === 'annual' && styles.planCardSelected]}
+          style={[styles.planCard, selectedPlan === 'annual' && styles.planCardSelected, { backgroundColor: colors.card, borderColor: selectedPlan === 'annual' ? '#C88B12' : colors.cardBorder }]}
         >
           {/* Left badge — MOST POPULAR */}
           <View style={styles.mostPopularBadge}>
@@ -535,17 +538,17 @@ export default function PaywallScreen() {
               {selectedPlan === 'annual' && <View style={styles.radioDotInner} />}
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.planName}>Annual Plan</Text>
-              <Text style={styles.planSub}>Auto-renews yearly · cancel anytime</Text>
+              <Text style={[styles.planName, { color: colors.cardText }]}>Annual Plan</Text>
+              <Text style={[styles.planSub, { color: colors.cardTextMuted }]}>Auto-renews yearly · cancel anytime</Text>
             </View>
             {/* Right side: ACTUAL billed amount is the hero — per-month breakdown is secondary */}
             <View style={{ alignItems: 'flex-end' }}>
               {/* Actual charge — largest, most prominent */}
-              <Text style={styles.billedAmountText}>{annualPrice ?? '—'}</Text>
-              <Text style={styles.billedPeriodLabel}>billed once per year</Text>
+              <Text style={[styles.billedAmountText, { color: colors.cardText }]}>{annualPrice ?? '—'}</Text>
+              <Text style={[styles.billedPeriodLabel, { color: colors.cardTextMuted }]}>billed once per year</Text>
               {/* Per-month breakdown — smaller secondary context */}
               {annualPerMonthStr ? (
-                <Text style={styles.perMonthContext}>{annualPerMonthStr} equivalent</Text>
+                <Text style={[styles.perMonthContext, { color: colors.cardTextMuted }]}>{annualPerMonthStr} equivalent</Text>
               ) : null}
             </View>
           </View>
@@ -555,20 +558,20 @@ export default function PaywallScreen() {
         <TouchableOpacity
           onPress={() => setSelectedPlan('monthly')}
           activeOpacity={0.85}
-          style={[styles.planCard, selectedPlan === 'monthly' && styles.planCardSelected]}
+          style={[styles.planCard, selectedPlan === 'monthly' && styles.planCardSelected, { backgroundColor: colors.card, borderColor: selectedPlan === 'monthly' ? '#C88B12' : colors.cardBorder }]}
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <View style={[styles.radioDot, selectedPlan === 'monthly' && styles.radioDotSelected]}>
               {selectedPlan === 'monthly' && <View style={styles.radioDotInner} />}
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.planName}>Monthly Plan</Text>
-              <Text style={styles.planSub}>Flexible · cancel anytime</Text>
+              <Text style={[styles.planName, { color: colors.cardText }]}>Monthly Plan</Text>
+              <Text style={[styles.planSub, { color: colors.cardTextMuted }]}>Flexible · cancel anytime</Text>
             </View>
             <View style={{ alignItems: 'flex-end' }}>
               {/* Monthly total IS the actual charged amount */}
-              <Text style={styles.billedAmountText}>{monthlyPrice ?? '—'}</Text>
-              <Text style={styles.billedPeriodLabel}>billed every month</Text>
+              <Text style={[styles.billedAmountText, { color: colors.cardText }]}>{monthlyPrice ?? '—'}</Text>
+              <Text style={[styles.billedPeriodLabel, { color: colors.cardTextMuted }]}>billed every month</Text>
             </View>
           </View>
         </TouchableOpacity>
@@ -577,15 +580,13 @@ export default function PaywallScreen() {
   };
 
   return (
-    <View style={styles.bg}>
-      <Image
-        source={{ uri: UNDERWATER_BG }}
-        style={StyleSheet.absoluteFill}
-        contentFit="cover"
-        cachePolicy="memory-disk"
-        pointerEvents="none"
-      />
-      <View style={[StyleSheet.absoluteFill, styles.overlay]} pointerEvents="none" />
+    <View style={[styles.bg, { backgroundColor: colors.bg }]}>
+      {isDark ? (
+        <>
+          <Image source={UNDERWATER_BG} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" pointerEvents="none" />
+          <View style={[StyleSheet.absoluteFill, styles.overlay]} pointerEvents="none" />
+        </>
+      ) : <CoralBackground />}
 
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -634,7 +635,7 @@ export default function PaywallScreen() {
             />
             <Text style={styles.heroTitle}>Reel-Smart Pro</Text>
           </View>
-          <Text style={styles.heroSub}>
+          <Text style={[styles.heroSub, { color: colors.textSub }]}>
             Unlock the full fishing experience and catch more, every trip.
           </Text>
 
@@ -670,7 +671,7 @@ export default function PaywallScreen() {
             marginBottom: 20,
           }}
         >
-          <View style={styles.featureCard}>
+          <View style={[styles.featureCard, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
             {PRO_FEATURES.map((feat, i) => {
               const Icon = feat.icon;
               return (
@@ -678,15 +679,15 @@ export default function PaywallScreen() {
                   key={feat.title}
                   style={[
                     styles.featureRow,
-                    { borderBottomWidth: i < PRO_FEATURES.length - 1 ? 1 : 0 },
+                    { borderBottomWidth: i < PRO_FEATURES.length - 1 ? 1 : 0, borderColor: colors.cardBorder },
                   ]}
                 >
                   <View style={[styles.featIconBox, { backgroundColor: feat.bg }]}>
                     <Icon size={18} color={feat.color} />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.featTitle}>{feat.title}</Text>
-                    <Text style={styles.featDesc}>{feat.desc}</Text>
+                    <Text style={[styles.featTitle, { color: colors.cardText }]}>{feat.title}</Text>
+                    <Text style={[styles.featDesc, { color: colors.cardTextMuted }]}>{feat.desc}</Text>
                   </View>
                   <Check size={16} color="#34D399" />
                 </View>
@@ -752,10 +753,10 @@ export default function PaywallScreen() {
             disabled={isPurchasing}
             style={styles.restoreBtn}
           >
-            <Text style={styles.restoreText}>Restore Purchases</Text>
+            <Text style={[styles.restoreText, { color: colors.teal }]}>Restore Purchases</Text>
           </TouchableOpacity>
 
-          <Text style={styles.legalText}>
+          <Text style={[styles.legalText, { color: colors.cardTextMuted }]}>
             {Platform.OS === 'android'
               ? 'Payment will be charged to your Google Play account at confirmation. Subscription automatically renews unless canceled at least 24 hours before the end of the current period. Manage or cancel in Google Play.'
               : 'Payment charged to your Apple ID account at confirmation. Subscription automatically renews unless canceled at least 24 hours before the end of the current period.'}
