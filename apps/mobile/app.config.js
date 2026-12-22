@@ -7,7 +7,7 @@ const googleMapsApiKey = process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY?.trim();
 module.exports = {
   name: isDevelopmentVariant ? 'Reel-Smart Dev' : 'Reel-Smart',
   slug: 'reel-smart',
-  version: '1.1.0',
+  version: '1.1.1',
   orientation: 'portrait',
   // Keep this aligned with the owner of extra.eas.projectId.
   owner: 'reelsmart',
