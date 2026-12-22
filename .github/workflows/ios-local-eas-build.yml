@@ -1,0 +1,61 @@
+name: iOS Production Build & Submit (macOS Local EAS)
+
+on:
+  workflow_dispatch:
+    inputs:
+      submit_to_asc:
+        description: "Automatically submit the signed .ipa to App Store Connect via EAS Submit"
+        type: boolean
+        default: true
+
+jobs:
+  build-ios:
+    name: Build iOS (.ipa) on macOS runner
+    runs-on: macos-15
+    timeout-minutes: 45
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Set up Expo & EAS CLI
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Verify EXPO_TOKEN secret is configured
+        run: |
+          if [ -z "${{ secrets.EXPO_TOKEN }}" ]; then
+            echo "::error::Missing EXPO_TOKEN repository secret. Add an Expo Access Token under Settings -> Secrets and variables -> Actions -> EXPO_TOKEN."
+            exit 1
+          fi
+
+      - name: Install workspace dependencies (Yarn 4)
+        run: node .yarn/releases/yarn-4.14.1.cjs install --immutable
+
+      - name: Build production iOS .ipa locally with EAS
+        working-directory: apps/mobile
+        env:
+          EXPO_NO_CAPABILITY_SYNC: "1"
+        run: |
+          mkdir -p build
+          eas build --platform ios --profile production --local --non-interactive --output build/reel-smart-ios.ipa
+
+      - name: Upload signed .ipa artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: reel-smart-ios-production-ipa
+          path: apps/mobile/build/reel-smart-ios.ipa
+          retention-days: 14
+
+      - name: Submit .ipa to App Store Connect via EAS Submit
+        if: ${{ inputs.submit_to_asc }}
+        working-directory: apps/mobile
+        run: |
+          eas submit --platform ios --profile production --path build/reel-smart-ios.ipa --non-interactive
