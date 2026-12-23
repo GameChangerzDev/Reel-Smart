@@ -16,7 +16,7 @@ import CrestTransitionOverlay from '@/components/CrestTransitionOverlay';
 import { identifyRevenueCatUser, useInAppPurchase } from '@/utils/iap';
 import { useInAppPurchaseStore } from '@/utils/iap';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Stack, usePathname } from 'expo-router';
+import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useRef, useState } from 'react';
 import { Platform, View } from 'react-native';
@@ -53,20 +53,12 @@ const queryClient = new QueryClient({
 });
 
 export default function RootLayout() {
-  const pathname = usePathname();
   const { isDark } = useTheme();
   const { initiate, isReady, auth } = useAuth();
   const { initiate: initiateIAP } = useInAppPurchase();
   const { setIsSubscribed } = useInAppPurchaseStore();
   const [timedOut, setTimedOut] = useState(false);
-  const [transition, setTransition] = useState<{
-    id: number;
-    kind: 'launch' | 'navigation';
-  }>({ id: 0, kind: 'launch' });
-  const transitionId = useRef(0);
   const launchStarted = useRef(false);
-  const launchFinished = useRef(false);
-  const previousPathname = useRef(pathname);
 
   useEffect(() => {
     initiate();
@@ -133,15 +125,6 @@ export default function RootLayout() {
       console.warn('[Splash] hideAsync error (non-fatal):', e);
     });
   }, [isReady, timedOut, auth?.user?.id]);
-
-  useEffect(() => {
-    if (previousPathname.current === pathname) return;
-    previousPathname.current = pathname;
-    if (!launchFinished.current) return;
-
-    transitionId.current += 1;
-    setTransition({ id: transitionId.current, kind: 'navigation' });
-  }, [pathname]);
 
   if (!isReady && !timedOut) {
     // Return a dark screen matching the app background colour instead of null.
@@ -257,13 +240,7 @@ export default function RootLayout() {
           {/* Native apps use the Firebase email-code modal. Expo web uses the
               shared sign-in page inside an iframe. */}
           {Platform.OS === 'web' ? <AuthModal /> : <FirebaseAuthModal />}
-          <CrestTransitionOverlay
-            key={transition.id}
-            kind={transition.kind}
-            onFinished={transition.kind === 'launch' ? () => {
-              launchFinished.current = true;
-            } : undefined}
-          />
+          <CrestTransitionOverlay kind="launch" />
         </GestureHandlerRootView>
       </QueryClientProvider>
     </ErrorBoundary>

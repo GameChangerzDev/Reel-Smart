@@ -2,11 +2,11 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Image, StyleSheet } from 'react-native';
 
 type Props = {
-  kind: 'launch' | 'navigation';
+  kind: 'launch';
   onFinished?: () => void;
 };
 
-/** A short brand transition shown once at startup and between app routes. */
+/** Shows the full crest once at startup. */
 export default function CrestTransitionOverlay({ kind, onFinished }: Props) {
   // At launch the navy background is solid from the first frame, so the app
   // screen never shows through between the native splash and the crest.

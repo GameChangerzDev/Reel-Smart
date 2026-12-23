@@ -1,10 +1,7 @@
 import React from 'react';
 import { View, Platform } from 'react-native';
-import { Image } from 'expo-image';
 import { useTheme } from '../utils/useTheme';
-
-const LOGO_DARK = require('../../assets/images/brand/reel-smart-transparent.png');
-const LOGO_LIGHT = require('../../assets/images/brand/reel-smart-primary.png');
+import ReelSmartAnimatedMark from './ReelSmartAnimatedMark';
 
 interface Props {
   /** Diameter of the frosted disc that the logo sits inside. Default 64. */
@@ -12,8 +9,7 @@ interface Props {
 }
 
 /**
- * Renders the Reel-Smart crest inside a theme-aware frosted porthole disc so it
- * reads clearly in both Dark Mode (deep underwater) and Light Mode (sunlit reef).
+ * Renders the animated sonar fish mark inside the theme-aware frosted porthole.
  *
  * iOS-only: Hidden on Android and web to simplify the header UI.
  */
@@ -25,7 +21,6 @@ export default function LogoBadge({ size = 64 }: Props) {
     return null;
   }
 
-  const logoSize = Math.round(size * 0.72); // logo is 72% of disc diameter
   const haloSize = size + 22;
 
   return (
@@ -66,11 +61,7 @@ export default function LogoBadge({ size = 64 }: Props) {
           elevation: 5,
         }}
       >
-        <Image
-          source={isDark ? LOGO_DARK : LOGO_LIGHT}
-          style={{ width: logoSize, height: logoSize }}
-          contentFit="contain"
-        />
+        <ReelSmartAnimatedMark size={size} theme={isDark ? 'dark' : 'light'} />
       </View>
     </View>
   );
