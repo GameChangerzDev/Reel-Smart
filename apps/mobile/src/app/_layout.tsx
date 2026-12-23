@@ -132,8 +132,6 @@ export default function RootLayout() {
     SplashScreen.hideAsync().catch((e) => {
       console.warn('[Splash] hideAsync error (non-fatal):', e);
     });
-    transitionId.current += 1;
-    setTransition({ id: transitionId.current, kind: 'launch' });
   }, [isReady, timedOut, auth?.user?.id]);
 
   useEffect(() => {
@@ -261,7 +259,6 @@ export default function RootLayout() {
           {Platform.OS === 'web' ? <AuthModal /> : <FirebaseAuthModal />}
           <CrestTransitionOverlay
             key={transition.id}
-            active={transition.id > 0}
             kind={transition.kind}
             onFinished={transition.kind === 'launch' ? () => {
               launchFinished.current = true;

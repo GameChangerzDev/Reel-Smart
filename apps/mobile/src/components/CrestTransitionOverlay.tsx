@@ -2,16 +2,18 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Image, StyleSheet } from 'react-native';
 
 type Props = {
-  active: boolean;
   kind: 'launch' | 'navigation';
   onFinished?: () => void;
 };
 
 /** A short brand transition shown once at startup and between app routes. */
-export default function CrestTransitionOverlay({ active, kind, onFinished }: Props) {
-  const opacity = useRef(new Animated.Value(0)).current;
+export default function CrestTransitionOverlay({ kind, onFinished }: Props) {
+  // At launch the navy background is solid from the first frame, so the app
+  // screen never shows through between the native splash and the crest.
+  const opacity = useRef(new Animated.Value(kind === 'launch' ? 1 : 0)).current;
+  const crestOpacity = useRef(new Animated.Value(kind === 'launch' ? 0 : 1)).current;
   const scale = useRef(new Animated.Value(kind === 'launch' ? 0.88 : 0.94)).current;
-  const [visible, setVisible] = useState(false);
+  const [visible, setVisible] = useState(true);
   const finishedCallback = useRef(onFinished);
 
   useEffect(() => {
@@ -19,20 +21,19 @@ export default function CrestTransitionOverlay({ active, kind, onFinished }: Pro
   }, [onFinished]);
 
   useEffect(() => {
-    if (!active) return;
-
     const isLaunch = kind === 'launch';
     const fadeInMs = isLaunch ? 520 : 140;
     const holdMs = isLaunch ? 420 : 70;
     const fadeOutMs = isLaunch ? 520 : 220;
 
     setVisible(true);
-    opacity.setValue(0);
+    opacity.setValue(isLaunch ? 1 : 0);
+    crestOpacity.setValue(isLaunch ? 0 : 1);
     scale.setValue(isLaunch ? 0.88 : 0.94);
 
     const animation = Animated.sequence([
       Animated.parallel([
-        Animated.timing(opacity, {
+        Animated.timing(isLaunch ? crestOpacity : opacity, {
           toValue: 1,
           duration: fadeInMs,
           easing: Easing.out(Easing.cubic),
@@ -69,9 +70,9 @@ export default function CrestTransitionOverlay({ active, kind, onFinished }: Pro
     });
 
     return () => animation.stop();
-  }, [active, kind, opacity, scale]);
+  }, [kind, opacity, crestOpacity, scale]);
 
-  if (!active || !visible) return null;
+  if (!visible) return null;
 
   return (
     <Animated.View pointerEvents="none" style={[styles.overlay, { opacity }]}>
@@ -81,7 +82,7 @@ export default function CrestTransitionOverlay({ active, kind, onFinished }: Pro
         accessible
         resizeMode="contain"
         source={require('../../assets/images/reel-smart-crest.png')}
-        style={[styles.crest, { transform: [{ scale }] }]}
+        style={[styles.crest, { opacity: crestOpacity, transform: [{ scale }] }]}
       />
     </Animated.View>
   );
