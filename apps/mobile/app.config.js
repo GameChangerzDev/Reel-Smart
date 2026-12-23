@@ -177,7 +177,7 @@ module.exports = {
         image: './assets/images/splash-icon.png',
         imageWidth: 200,
         resizeMode: 'contain',
-        backgroundColor: '#F1F7F6',
+        backgroundColor: '#040B1C',
       },
     ],
     // expo-audio removed: not imported anywhere in the app.
