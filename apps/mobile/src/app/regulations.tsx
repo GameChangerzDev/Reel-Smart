@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -253,7 +253,11 @@ export default function RegulationsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { isSubscribed } = useInAppPurchase();
-  const [selectedState, setSelectedState] = useState('FL');
+  const [selectedState, setSelectedState] = useState<string | null>(null);
+  // A state the user picked always wins over a late GPS result.
+  const userPickedRef = useRef(false);
+  // Only the newest request may update the screen.
+  const requestIdRef = useRef(0);
   const [detectedState, setDetectedState] = useState<string | null>(null);
   const [locationLoading, setLocationLoading] = useState(true);
   const [locationError, setLocationError] = useState(false);
@@ -290,7 +294,7 @@ export default function RegulationsScreen() {
         const code = STATE_NAME_TO_CODE[region] ?? region.toUpperCase().slice(0, 2);
         if (code && ALL_STATES.includes(code)) {
           setDetectedState(code);
-          setSelectedState(code);
+          if (!userPickedRef.current) setSelectedState(code);
         } else {
           setLocationError(true);
         }
@@ -307,6 +311,7 @@ export default function RegulationsScreen() {
   }, []);
 
   const load = useCallback(async (state: string) => {
+    const requestId = ++requestIdRef.current;
     setLoading(true);
     setLoadError('');
     setOfficialSourceUrl(null);
@@ -314,6 +319,7 @@ export default function RegulationsScreen() {
     try {
       const res = await fetch(`${process.env.EXPO_PUBLIC_APP_URL}/api/regulations?state=${state}`);
       const payload = await res.json().catch(() => null);
+      if (requestId !== requestIdRef.current) return;
       if (!res.ok) {
         setData(null);
         setOfficialSourceUrl(
@@ -331,17 +337,18 @@ export default function RegulationsScreen() {
       }
     } catch (e) {
       console.error(e);
+      if (requestId !== requestIdRef.current) return;
       setData(null);
       setOfficialSourceUrl(null);
       setOfficialAgency(null);
       setLoadError('Could not load regulations. Check your connection and try again.');
     } finally {
-      setLoading(false);
+      if (requestId === requestIdRef.current) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    load(selectedState);
+    if (selectedState) load(selectedState);
   }, [selectedState, load]);
 
   const detectedStateName = US_STATES.find((s) => s.code === detectedState)?.name ?? detectedState;
@@ -584,7 +591,7 @@ export default function RegulationsScreen() {
               <MapPin size={12} color="#34D399" />
               <Text style={[styles.locationPillText, { color: '#34D399' }]}>
                 📍 Auto-detected: {detectedStateName}
-                {selectedState !== detectedState ? ` · Showing ${selectedState}` : ''}
+                {selectedState && selectedState !== detectedState ? ` · Showing ${selectedState}` : ''}
               </Text>
             </View>
           ) : locationError ? (
@@ -619,8 +626,9 @@ export default function RegulationsScreen() {
           }}
         >
           <Text style={{ color: colors.cardText, fontSize: 15, fontWeight: '700' }}>
-            {selectedState} —{' '}
-            {US_STATES.find((s) => s.code === selectedState)?.name ?? 'Select State'}
+            {selectedState
+              ? `${selectedState} — ${US_STATES.find((s) => s.code === selectedState)?.name}`
+              : 'Select your state'}
           </Text>
           {showPicker ? (
             <ChevronUp size={18} color={tealLight} />
@@ -652,6 +660,7 @@ export default function RegulationsScreen() {
                 <TouchableOpacity
                   key={s}
                   onPress={() => {
+                    userPickedRef.current = true;
                     setSelectedState(s);
                     setShowPicker(false);
                   }}
@@ -695,6 +704,14 @@ export default function RegulationsScreen() {
 
       {!isSubscribed ? (
         <ProGate />
+      ) : !selectedState ? (
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32 }}>
+          <Text style={{ color: colors.cardTextMuted, textAlign: 'center' }}>
+            {locationLoading
+              ? 'Detecting your state…'
+              : 'Choose your state above to see its regulations.'}
+          </Text>
+        </View>
       ) : loading ? (
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
           <ActivityIndicator color={tealLight} size="large" />
