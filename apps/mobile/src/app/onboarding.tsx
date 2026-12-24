@@ -562,9 +562,9 @@ function SpeciesMockup({ tint }: { tint: string }) {
 // ── Mockup: Regulations ──
 function RegulationsMockup({ tint }: { tint: string }) {
   const rules = [
-    { icon: '📍', label: 'Your state', value: 'Detected' },
+    { icon: '🇺🇸', label: 'Coverage', value: 'U.S. states' },
     { icon: '🏛️', label: 'Source', value: 'State agency' },
-    { icon: '🔗', label: 'Official rules', value: 'Open' },
+    { icon: '🔗', label: 'Rules', value: 'Official link' },
   ];
   return (
     <PhoneFrame tint={tint}>
@@ -579,7 +579,7 @@ function RegulationsMockup({ tint }: { tint: string }) {
         }}
       >
         <Text style={{ color: '#FCD34D', fontSize: 10, fontWeight: '800', textAlign: 'center' }}>
-          Official state fishing rules
+          U.S. State Regulations
         </Text>
       </View>
       <View style={{ gap: 5 }}>
@@ -775,10 +775,10 @@ const SLIDES: Slide[] = [
     tint: TEAL,
     title: 'AI Fish\nIdentification',
     subtitle:
-      'Snap a photo of any catch. Our AI instantly names the species.',
+      'Snap a photo of any catch. Our AI suggests the species and likely look-alikes.',
     bullets: [
       { text: 'Powered by Google Vision AI' },
-      { text: 'Species name in seconds' },
+      { text: 'Species name and likely look-alikes in seconds' },
       { text: 'Works on freshwater & saltwater fish' },
     ],
     MockupComponent: FishIdMockup,
@@ -873,11 +873,11 @@ const SLIDES: Slide[] = [
     tint: '#FCD34D',
     title: 'Fishing\nRegulations',
     subtitle:
-      'Find and open the official fishing rules for your state or any state you choose.',
+      'Quick links to official U.S. state fishing regulations. State rules do not cover every water.',
     bullets: [
-      { text: 'Official state agency pages' },
-      { text: 'Detects your state, or pick another' },
-      { text: 'Confirm rules at the source before fishing' },
+      { text: 'Official rules for each U.S. state' },
+      { text: 'Opens the official agency page' },
+      { text: 'U.S. states only' },
     ],
     MockupComponent: RegulationsMockup,
   },

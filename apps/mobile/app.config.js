@@ -66,9 +66,9 @@ module.exports = {
     package: isDevelopmentVariant
       ? `${productionAndroidPackage}.dev`
       : productionAndroidPackage,
-    // Aligned with Google Play release sequence (versionCode 82).
+    // Play currently has version code 86; the next production upload must be 87.
     // The development package is separate and does not use Play's version sequence.
-    versionCode: isDevelopmentVariant ? 1 : 82,
+    versionCode: isDevelopmentVariant ? 1 : 87,
     adaptiveIcon: {
       foregroundImage: './assets/images/adaptive-icon-foreground.png',
       // Use a solid brand colour so the icon looks great on any launcher shape.
@@ -91,12 +91,8 @@ module.exports = {
       // READ_MEDIA_IMAGES and READ_MEDIA_VIDEO intentionally omitted & blocked:
       // Android 13+ uses the system Photo Picker via expo-image-picker without
       // broad media storage permissions (Google Play Photo & Video policy).
-      // Background location — needed for continuous GPS tracking while fishing
-      // (catch GPS tagging, fishing map updates, nearby species refresh).
-      // Uses expo-task-manager background task approach, NOT a foreground service.
-      // isAndroidForegroundServiceEnabled: false — no foreground service is started,
-      // so FOREGROUND_SERVICE permission is intentionally omitted.
-      'android.permission.ACCESS_BACKGROUND_LOCATION',
+      // Background location is not required for core Android app functionality.
+      // Keep Android location access limited to foreground use.
       // FOREGROUND_SERVICE intentionally omitted — isAndroidForegroundServiceEnabled
       // is false; no foreground service is created. Declaring it without running one
       // would be flagged by Google Play as an undeclared or excess permission.
@@ -219,12 +215,7 @@ module.exports = {
     'expo-font',
     'expo-secure-store',
     'expo-web-browser',
-    // ── expo-location: enable background GPS tracking ────────────────────────
-    // isAndroidBackgroundLocationEnabled: true — allows location updates while
-    // the app is backgrounded during a fishing session via expo-task-manager's
-    // background task mechanism. This does NOT start a foreground service;
-    // isAndroidForegroundServiceEnabled is explicitly false to avoid injecting
-    // FOREGROUND_SERVICE or FOREGROUND_SERVICE_LOCATION into the manifest.
+    // ── expo-location: foreground location on Android ────────────────────────
     [
       'expo-location',
       {
@@ -234,7 +225,7 @@ module.exports = {
           'Reel-Smart uses your location in the background to continuously update your fishing map, log accurate GPS coordinates for each catch, and refresh nearby species data as you move to new fishing spots.',
         locationAlwaysPermission:
           'Reel-Smart uses your location in the background to keep your fishing map, catch GPS tags, and nearby species updated while you fish.',
-        isAndroidBackgroundLocationEnabled: true,
+        isAndroidBackgroundLocationEnabled: false,
         isAndroidForegroundServiceEnabled: false,
       },
     ],

@@ -25,6 +25,7 @@ import { useSettings } from '@/utils/useSettings';
 import { useAuth } from '@/utils/auth/useAuth';
 import { authFetch } from '@/utils/auth/getSession';
 import UpgradeSheet from '@/components/UpgradeSheet';
+import SpeciesCorrection from '@/components/SpeciesCorrection';
 import { useInAppReview } from '@/utils/useInAppReview';
 import CoralBackground from '@/components/CoralBackground';
 import { useTheme } from '@/utils/useTheme';
@@ -47,6 +48,8 @@ export default function IdentifyScreen() {
   const [uploadedUrl, setUploadedUrl] = useState<string | null>(null);
   // Track whether this catch was actually saved to the log
   const [catchSaved, setCatchSaved] = useState(false);
+  // Resolves to the saved catch id, so a correction can update the same record.
+  const savedCatchId = useRef<Promise<number | null>>(Promise.resolve(null));
   const { isSubscribed } = useInAppPurchase();
   const { getSetting } = useSettings();
   const [showUpgrade, setShowUpgrade] = useState(false);
@@ -167,6 +170,8 @@ export default function IdentifyScreen() {
 
   // Helper that calls /api/catches and returns true on success
   const saveCatch = async (data: any, imageUrl: string): Promise<boolean> => {
+    let resolveId: (id: number | null) => void = () => {};
+    savedCatchId.current = new Promise((resolve) => (resolveId = resolve));
     // Require sign-in before saving
     if (!auth?.user?.id) {
       Alert.alert(
@@ -177,6 +182,7 @@ export default function IdentifyScreen() {
           { text: 'Sign In', onPress: () => signIn() },
         ]
       );
+      resolveId(null);
       return false;
     }
     try {
@@ -194,9 +200,12 @@ export default function IdentifyScreen() {
           image_url: imageUrl,
         }),
       });
+      const saved = response.ok ? await response.json().catch(() => null) : null;
+      resolveId(saved?.id ?? null);
       return response.ok;
     } catch (err) {
       console.error('Failed to save catch:', err);
+      resolveId(null);
       return false;
     }
   };
@@ -207,6 +216,7 @@ export default function IdentifyScreen() {
     setResult(null);
     setCatchSaved(false);
     setUploadedUrl(null);
+    savedCatchId.current = Promise.resolve(null);
     try {
       const uploadResult = await upload({ reactNativeAsset: asset });
       if ('error' in uploadResult) throw new Error(uploadResult.error);
@@ -284,6 +294,33 @@ export default function IdentifyScreen() {
       console.error('[identify] handleIdentification error:', err);
     } finally {
       setIdentifying(false);
+    }
+  };
+
+  const correctSpecies = async (species: string, scientificName: string) => {
+    const previous = result;
+    const corrected = {
+      ...result,
+      species,
+      scientific_name: scientificName,
+      confidence: undefined,
+      vision_matched: false,
+      uncertainty_note: '',
+    };
+    setResult(corrected);
+    const id = await savedCatchId.current;
+    if (!id) return; // not saved yet; saving later uses the corrected name
+    try {
+      const response = await authFetch(`${process.env.EXPO_PUBLIC_APP_URL}/api/catches`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, species }),
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    } catch (err) {
+      console.error('[identify] correctSpecies error:', err);
+      setResult((current: any) => (current === corrected ? previous : current));
+      Alert.alert('Correction not saved', 'Your catch log was not updated. Please try again.');
     }
   };
 
@@ -926,6 +963,13 @@ export default function IdentifyScreen() {
                   {result.description}
                 </Text>
               </View>
+              <SpeciesCorrection
+                key={uploadedUrl}
+                species={result.species}
+                alternatives={result.alternatives}
+                uncertaintyNote={result.uncertainty_note}
+                onCorrect={correctSpecies}
+              />
               {/* Dynamic save-status banner */}
               {catchSaved ? (
                 <View

@@ -85,8 +85,8 @@ const PRO_FEATURES = [
     icon: BookOpen,
     color: '#A78BFA',
     bg: 'rgba(76,29,149,0.25)',
-    title: 'Fishing Regulations',
-    desc: 'Open official rules for any state',
+    title: 'U.S. State Regulations',
+    desc: 'Links to official state agency rules',
   },
   {
     icon: Trophy,
@@ -382,6 +382,13 @@ export default function PaywallScreen() {
     if (result?.success) {
       Alert.alert('Restored!', 'Your Pro subscription has been restored.');
       router.back();
+    } else if (result?.error) {
+      Alert.alert(
+        'Restore Unavailable',
+        Platform.OS === 'android'
+          ? 'Could not connect to Google Play Billing to restore purchases. Please check your connection and try again.'
+          : 'Could not connect to the App Store to restore purchases. Please check your connection and try again.'
+      );
     } else {
       Alert.alert('Nothing to Restore', 'No previous purchase found for this account.');
     }

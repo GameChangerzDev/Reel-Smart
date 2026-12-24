@@ -253,6 +253,43 @@ describe('restore purchases without available plans', () => {
     expect(onSuccess).toHaveBeenCalledTimes(1);
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it('shows Restore Unavailable instead of Nothing to Restore on billing configuration errors', async () => {
+    mockRestorePurchases.mockResolvedValue({ success: false, error: 'not_configured' });
+    const renderer = await renderWithUnavailablePlans(<PaywallScreen />);
+    const restoreButton = findRestoreButton(renderer);
+
+    await act(async () => {
+      await restoreButton.props.onPress();
+    });
+
+    expect(mockAlert).toHaveBeenCalledWith(
+      'Restore Unavailable',
+      expect.stringContaining('Could not connect')
+    );
+    expect(mockRouterBack).not.toHaveBeenCalled();
+  });
+
+  it('shows Nothing to Restore only when restore completes with no active purchase', async () => {
+    mockRestorePurchases.mockResolvedValue({ success: false });
+    const onClose = jest.fn();
+    const onSuccess = jest.fn();
+    const renderer = await renderWithUnavailablePlans(
+      <UpgradeSheet visible onClose={onClose} onSuccess={onSuccess} />
+    );
+    const restoreButton = findRestoreButton(renderer);
+
+    await act(async () => {
+      await restoreButton.props.onPress();
+    });
+
+    expect(mockAlert).toHaveBeenCalledWith(
+      'Nothing to Restore',
+      'No previous purchase found for this account.'
+    );
+    expect(onSuccess).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
 });
 
 describe('purchase completion handling', () => {

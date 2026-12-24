@@ -455,6 +455,14 @@ export default function ProfileScreen() {
           type: 'success',
           message: 'Your Reel-Smart Pro subscription has been restored.',
         });
+      } else if (result?.error) {
+        setStatusBanner({
+          type: 'error',
+          message:
+            Platform.OS === 'android'
+              ? 'Could not connect to Google Play Billing to restore purchases. Please try again.'
+              : 'Could not restore purchases. Please try again.',
+        });
       } else {
         setStatusBanner({
           type: 'error',

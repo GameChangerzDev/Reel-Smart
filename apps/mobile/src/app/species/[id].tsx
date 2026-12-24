@@ -378,7 +378,7 @@ export default function SpeciesDetailScreen() {
             <InfoRow
               icon={<AlertCircle size={16} color={colors.teal} />}
               label="Regulations"
-              value={species.regulations}
+              value="Size limits, bag limits and seasons depend on where you fish. Check the official fishing authority there before you keep a fish."
             />
             <View style={{ flexDirection: 'row', alignItems: 'center', paddingTop: 12 }}>
               <Leaf size={16} color={conservationColor} style={{ marginRight: 12 }} />

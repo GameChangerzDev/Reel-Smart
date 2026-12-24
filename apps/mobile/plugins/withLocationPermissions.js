@@ -29,9 +29,8 @@ const { withAndroidManifest } = require('@expo/config-plugins');
  *                                the real-time fishing spot map
  *  ACCESS_COARSE_LOCATION      — network-based fallback in low-signal areas
  *                                (indoor marinas, covered boat ramps)
- *  ACCESS_BACKGROUND_LOCATION  — location updates while the app is backgrounded
- *                                during a fishing session, via expo-task-manager
- *                                background task (NOT a foreground service)
+ *  Background location is intentionally not requested on Android. Foreground
+ *  location is sufficient for the map, nearby species, and catch tagging.
  *
  * Intentionally omitted
  * ─────────────────────
@@ -73,7 +72,6 @@ function withLocationPermissions(config) {
     const locationPermissions = [
       'android.permission.ACCESS_FINE_LOCATION',
       'android.permission.ACCESS_COARSE_LOCATION',
-      'android.permission.ACCESS_BACKGROUND_LOCATION',
       // FOREGROUND_SERVICE intentionally omitted — isAndroidForegroundServiceEnabled
       // is false; no foreground service is running. Declaring it without using it
       // would be flagged by Google Play as an undeclared or excess permission.
@@ -90,7 +88,7 @@ function withLocationPermissions(config) {
       }
     });
 
-    // ── 3. Remove any stale / injected permissions the app does not use ────
+    // ── 3. Strip blocked permissions if a dependency injects them ──────────
     // Guard against them being injected by expo-location or another SDK when
     // isAndroidForegroundServiceEnabled is false but stale manifest entries
     // remain from a previous build or a third-party plugin.
@@ -103,14 +101,15 @@ function withLocationPermissions(config) {
     // FOREGROUND_SERVICE_MEDIA_PLAYBACK: the app never plays audio or video
     // in the background. This permission gets merged in by media SDKs
     // (historically expo-video's plugin) and is stripped defensively here.
-    const stalePermissions = new Set([
+    const blockedPermissions = new Set([
+      'android.permission.ACCESS_BACKGROUND_LOCATION',
       'android.permission.FOREGROUND_SERVICE',
       'android.permission.FOREGROUND_SERVICE_LOCATION',
       'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK',
       'android.permission.ACTIVITY_RECOGNITION',
     ]);
     manifest['uses-permission'] = (manifest['uses-permission'] || []).filter(
-      (p) => !(p['$'] && stalePermissions.has(p['$']['android:name']))
+      (p) => !(p['$'] && blockedPermissions.has(p['$']['android:name']))
     );
 
     return cfg;

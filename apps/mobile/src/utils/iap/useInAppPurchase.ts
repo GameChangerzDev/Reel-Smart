@@ -704,7 +704,15 @@ export async function executePurchase({
   }
 }
 
-export async function executeRestore(setIsSubscribed: (v: boolean) => void) {
+export type RestoreResult = {
+  success: boolean;
+  customerInfo?: any;
+  error?: 'not_configured' | 'restore_failed';
+};
+
+export async function executeRestore(
+  setIsSubscribed: (v: boolean) => void
+): Promise<RestoreResult> {
   const identityVersion = _customerIdentityVersion;
   const setForCurrentCustomer = (value: boolean) =>
     setSubscriptionForCurrentCustomer(identityVersion, setIsSubscribed, value);
@@ -732,9 +740,18 @@ export async function executeRestore(setIsSubscribed: (v: boolean) => void) {
       success: accessConfirmed,
       customerInfo: restoredInfo,
     };
-  } catch (error) {
+  } catch (error: any) {
     console.error('Failed to restore purchases:', error);
-    return { success: false };
+    const errorCode = Number(error?.code);
+    const errorMessage = String(error?.message ?? '');
+    const isNotConfigured =
+      errorCode === 28 ||
+      /not configured|singleton/i.test(errorMessage) ||
+      (!_isConfigured && !getRevenueCatAPIKey());
+    return {
+      success: false,
+      error: isNotConfigured ? 'not_configured' : 'restore_failed',
+    };
   }
 }
 

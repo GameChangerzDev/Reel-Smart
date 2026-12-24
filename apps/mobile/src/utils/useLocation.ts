@@ -14,9 +14,8 @@
  * 2. Module-level location cache with TTL (5 min)
  * 3. Deduplication: concurrent callers share one pending GPS request
  * 4. Three-tier fallback: cached (5 min) → any cached fix → fresh GPS (8 s timeout)
- * 5. Continuous background location tracking via expo-task-manager
- *    – Required for: GPS catch tagging, fishing map updates, species detection
- *    – Works on iOS (CLLocationManager) and Android (ForegroundService)
+ * 5. Optional background location tracking on iOS via expo-task-manager.
+ *    Android uses foreground location only to satisfy Google Play policy.
  * 6. A React hook (useLocation) for components that need reactive state
  */
 
@@ -64,7 +63,7 @@ let _pendingPromise: Promise<LocationObject | null> | null = null;
 if (Platform.OS !== 'web') {
   TaskManager.defineTask(
     BACKGROUND_LOCATION_TASK,
-    ({ data, error }: TaskManager.TaskManagerTaskBody) => {
+    async ({ data, error }: TaskManager.TaskManagerTaskBody) => {
       if (error) {
         console.error('[BackgroundLocation] Task error:', error.message);
         return;
@@ -88,13 +87,13 @@ if (Platform.OS !== 'web') {
  * Request background location permission from the user.
  *
  * On iOS: shows the "Always" prompt (only appears after foreground permission
- * is already granted). On Android 10+: shows the "Allow all the time" option.
+ * is already granted). Android background access is intentionally disabled.
  *
  * Returns true if background permission was granted, false otherwise.
  * Gracefully handles web (where background location is not supported).
  */
 export async function requestBackgroundLocationPermission(): Promise<boolean> {
-  if (Platform.OS === 'web') return false;
+  if (Platform.OS === 'web' || Platform.OS === 'android') return false;
   try {
     // Background permission requires foreground to be granted first
     if (_permGranted !== true) {
@@ -123,12 +122,12 @@ export async function requestBackgroundLocationPermission(): Promise<boolean> {
  * - Background task: BACKGROUND_LOCATION_TASK (defined at module level)
  *
  * On iOS: uses CLLocationManager with "always" authorization.
- * On Android: uses expo-task-manager background task (no foreground service).
+ * On Android: returns false; only foreground location is supported.
  *
  * Returns true if tracking started successfully, false otherwise.
  */
 export async function startBackgroundLocationTracking(): Promise<boolean> {
-  if (Platform.OS === 'web') return false;
+  if (Platform.OS === 'web' || Platform.OS === 'android') return false;
   try {
     // Check if already running
     const isRunning = await hasStartedLocationUpdatesAsync(BACKGROUND_LOCATION_TASK);

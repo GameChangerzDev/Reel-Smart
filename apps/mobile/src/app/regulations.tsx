@@ -25,6 +25,7 @@ import {
   Share2,
 } from 'lucide-react-native';
 import { reverseGeocodeAsync } from 'expo-location';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getLocation } from '@/utils/useLocation';
 import { useInAppPurchase } from '@/utils/iap';
 import BottomNavBar from '@/components/BottomNavBar';
@@ -43,6 +44,9 @@ const UNDERWATER_BG = require('../../assets/images/underwater-reef.jpg');
 const PRO_BADGE_URL = `${process.env.EXPO_PUBLIC_APP_URL}/anything-uploads/259f7140-6eba-462a-ac06-4668a8cd8a95.png`;
 const tealLight = '#2DD4BF';
 const cardBorder = 'rgba(45, 212, 191, 0.28)';
+const OUTSIDE_US = 'OUTSIDE_US';
+const DESTINATION_KEY = 'regulations.destination';
+const NOAA_URL = 'https://www.fisheries.noaa.gov/topic/resources-fishing#recreational-fishing';
 
 // Map full state names → 2-letter codes
 const STATE_NAME_TO_CODE: Record<string, string> = {
@@ -253,11 +257,12 @@ export default function RegulationsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { isSubscribed } = useInAppPurchase();
+  // No default state: nothing loads until GPS detection or the user picks one.
   const [selectedState, setSelectedState] = useState<string | null>(null);
-  // A state the user picked always wins over a late GPS result.
-  const userPickedRef = useRef(false);
-  // Only the newest request may update the screen.
-  const requestIdRef = useRef(0);
+  const userPickedState = useRef(false);
+  const [detectedPlace, setDetectedPlace] = useState('');
+  const [officialSaltwaterUrl, setOfficialSaltwaterUrl] = useState<string | null>(null);
+  const latestRequest = useRef(0);
   const [detectedState, setDetectedState] = useState<string | null>(null);
   const [locationLoading, setLocationLoading] = useState(true);
   const [locationError, setLocationError] = useState(false);
@@ -266,7 +271,6 @@ export default function RegulationsScreen() {
   const [loadError, setLoadError] = useState('');
   const [officialSourceUrl, setOfficialSourceUrl] = useState<string | null>(null);
   const [officialAgency, setOfficialAgency] = useState<string | null>(null);
-  const [saltwaterUrl, setSaltwaterUrl] = useState<string | null>(null);
   const [showPicker, setShowPicker] = useState(false);
   const [tab, setTab] = useState<'freshwater' | 'saltwater'>('freshwater');
 
@@ -274,6 +278,13 @@ export default function RegulationsScreen() {
   useEffect(() => {
     let cancelled = false;
     (async () => {
+      // A destination the angler chose earlier is kept until they change it.
+      const saved = await AsyncStorage.getItem(DESTINATION_KEY).catch(() => null);
+      if (cancelled) return;
+      if (saved && (saved === OUTSIDE_US || ALL_STATES.includes(saved)) && !userPickedState.current) {
+        userPickedState.current = true;
+        setSelectedState(saved);
+      }
       try {
         // Use shared getLocation() which has proper Android fallback chain:
         // last known (5 min) → last known (any) → fresh GPS (8-10 s timeout)
@@ -291,11 +302,27 @@ export default function RegulationsScreen() {
           longitude: location.coords.longitude,
         });
         if (cancelled) return;
+        // Country decides first: a region name alone can look like a U.S. state.
+        const country = results[0]?.isoCountryCode?.toUpperCase();
         const region = results[0]?.region ?? '';
-        const code = STATE_NAME_TO_CODE[region] ?? region.toUpperCase().slice(0, 2);
-        if (code && ALL_STATES.includes(code)) {
+        let code: string | null = null;
+        if (country === 'US') {
+          const abbreviation = region.toUpperCase();
+          code =
+            STATE_NAME_TO_CODE[region] ??
+            (ALL_STATES.includes(abbreviation) ? abbreviation : null);
+          if (region === 'District of Columbia' || abbreviation === 'DC') {
+            code = OUTSIDE_US;
+            setDetectedPlace('District of Columbia');
+          }
+        } else if (country) {
+          code = OUTSIDE_US;
+          setDetectedPlace(results[0]?.country ?? country);
+        }
+        if (code) {
           setDetectedState(code);
-          if (!userPickedRef.current) setSelectedState(code);
+          // A manual choice made while GPS was still resolving wins.
+          if (!userPickedState.current) setSelectedState(code);
         } else {
           setLocationError(true);
         }
@@ -312,16 +339,19 @@ export default function RegulationsScreen() {
   }, []);
 
   const load = useCallback(async (state: string) => {
-    const requestId = ++requestIdRef.current;
+    // Responses can arrive out of order; only the newest request may update the screen.
+    const requestId = ++latestRequest.current;
     setLoading(true);
     setLoadError('');
     setOfficialSourceUrl(null);
     setOfficialAgency(null);
-    setSaltwaterUrl(null);
+    setOfficialSaltwaterUrl(null);
     try {
-      const res = await fetch(`${process.env.EXPO_PUBLIC_APP_URL}/api/regulations?state=${state}`);
+      const res = await fetch(
+        `${process.env.EXPO_PUBLIC_APP_URL}/api/regulations?country=US&state=${state}`
+      );
       const payload = await res.json().catch(() => null);
-      if (requestId !== requestIdRef.current) return;
+      if (requestId !== latestRequest.current) return;
       if (!res.ok) {
         setData(null);
         setOfficialSourceUrl(
@@ -330,8 +360,9 @@ export default function RegulationsScreen() {
             : null
         );
         setOfficialAgency(typeof payload?.officialAgency === 'string' ? payload.officialAgency : null);
-        setSaltwaterUrl(
-          typeof payload?.officialSaltwaterUrl === 'string' && payload.officialSaltwaterUrl.startsWith('https://')
+        setOfficialSaltwaterUrl(
+          typeof payload?.officialSaltwaterUrl === 'string' &&
+            payload.officialSaltwaterUrl.startsWith('https://')
             ? payload.officialSaltwaterUrl
             : null
         );
@@ -344,21 +375,46 @@ export default function RegulationsScreen() {
       }
     } catch (e) {
       console.error(e);
-      if (requestId !== requestIdRef.current) return;
+      if (requestId !== latestRequest.current) return;
       setData(null);
       setOfficialSourceUrl(null);
       setOfficialAgency(null);
       setLoadError('Could not load regulations. Check your connection and try again.');
     } finally {
-      if (requestId === requestIdRef.current) setLoading(false);
+      if (requestId === latestRequest.current) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    if (selectedState) load(selectedState);
+    if (selectedState === OUTSIDE_US) {
+      // Drop any state request still in flight and everything it showed.
+      latestRequest.current++;
+      setLoading(false);
+      setData(null);
+      setLoadError('');
+    } else if (selectedState) {
+      load(selectedState);
+    }
   }, [selectedState, load]);
 
-  const detectedStateName = US_STATES.find((s) => s.code === detectedState)?.name ?? detectedState;
+  const chooseDestination = (destination: string) => {
+    userPickedState.current = true;
+    setSelectedState(destination);
+    setShowPicker(false);
+    AsyncStorage.setItem(DESTINATION_KEY, destination).catch(() => {});
+  };
+
+  const followMyLocation = () => {
+    userPickedState.current = false;
+    setSelectedState(detectedState);
+    setShowPicker(false);
+    AsyncStorage.removeItem(DESTINATION_KEY).catch(() => {});
+  };
+
+  const stateName = (code: string | null) =>
+    code === OUTSIDE_US ? 'Outside the U.S.' : US_STATES.find((s) => s.code === code)?.name;
+  const detectedStateName =
+    detectedState === OUTSIDE_US ? detectedPlace : stateName(detectedState);
   const retrievalLabel = formatRegulationsRetrievedAt(data?.retrievedAt);
   const retrievalIsOutdated = isRegulationsRetrievalOutdated(data?.retrievedAt);
   const sourceLinks = Array.from(
@@ -476,7 +532,7 @@ export default function RegulationsScreen() {
             marginBottom: 28,
           }}
         >
-          Upgrade to Reel-Smart Pro to find and open the official fishing rules for any state.
+          Upgrade to Reel-Smart Pro for quick links to official U.S. state fishing regulations.
         </Text>
         <TouchableOpacity
           onPress={() => router.push('/paywall' as any)}
@@ -527,7 +583,7 @@ export default function RegulationsScreen() {
         </View>
         <Text style={[styles.pageTitle, { color: colors.text, textShadowColor: 'transparent' }]}>Fishing Regulations</Text>
         <Text style={{ color: colors.textSub, fontSize: 13, marginTop: 3 }}>
-          Official fishing rules for any state
+          U.S. state regulations from official agencies
         </Text>
 
         {/* Reel-Smart Pro pill — shown when subscribed */}
@@ -597,7 +653,9 @@ export default function RegulationsScreen() {
               <MapPin size={12} color="#34D399" />
               <Text style={[styles.locationPillText, { color: '#34D399' }]}>
                 📍 Auto-detected: {detectedStateName}
-                {selectedState && selectedState !== detectedState ? ` · Showing ${selectedState}` : ''}
+                {selectedState && selectedState !== detectedState
+                  ? ` · Showing ${stateName(selectedState)}`
+                  : ''}
               </Text>
             </View>
           ) : locationError ? (
@@ -632,9 +690,11 @@ export default function RegulationsScreen() {
           }}
         >
           <Text style={{ color: colors.cardText, fontSize: 15, fontWeight: '700' }}>
-            {selectedState
-              ? `${selectedState} — ${US_STATES.find((s) => s.code === selectedState)?.name}`
-              : 'Select your state'}
+            {selectedState === OUTSIDE_US
+              ? 'Outside the U.S.'
+              : selectedState
+                ? `${selectedState} — ${stateName(selectedState)}`
+                : 'Select State'}
           </Text>
           {showPicker ? (
             <ChevronUp size={18} color={tealLight} />
@@ -660,15 +720,24 @@ export default function RegulationsScreen() {
             style={{ flexGrow: 0 }}
             contentContainerStyle={{ padding: 12, gap: 8, flexDirection: 'row' }}
           >
+            {detectedState && selectedState !== detectedState ? (
+              <TouchableOpacity onPress={followMyLocation} style={styles.destinationChip}>
+                <Text style={styles.destinationChipText}>Use my location</Text>
+              </TouchableOpacity>
+            ) : null}
+            <TouchableOpacity
+              onPress={() => chooseDestination(OUTSIDE_US)}
+              style={styles.destinationChip}
+            >
+              <Text style={styles.destinationChipText}>Outside the U.S.</Text>
+            </TouchableOpacity>
             {ALL_STATES.map((s) => {
               const name = US_STATES.find((x) => x.code === s)?.name;
               return (
                 <TouchableOpacity
                   key={s}
                   onPress={() => {
-                    userPickedRef.current = true;
-                    setSelectedState(s);
-                    setShowPicker(false);
+                    chooseDestination(s);
                   }}
                   style={{
                     backgroundColor:
@@ -712,10 +781,21 @@ export default function RegulationsScreen() {
         <ProGate />
       ) : !selectedState ? (
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32 }}>
-          <Text style={{ color: colors.cardTextMuted, textAlign: 'center' }}>
+          {locationLoading ? <ActivityIndicator color={tealLight} size="large" /> : null}
+          <Text style={{ color: colors.cardTextMuted, marginTop: 12, textAlign: 'center' }}>
             {locationLoading
-              ? 'Detecting your state…'
-              : 'Choose your state above to see its regulations.'}
+              ? 'Finding your state…'
+              : 'Select your state above to see its regulations.'}
+          </Text>
+        </View>
+      ) : selectedState === OUTSIDE_US ? (
+        <View style={[styles.card, { margin: 16, padding: 20 }]}>
+          <Text style={{ color: colors.cardText, fontSize: 15, fontWeight: '800', textAlign: 'center' }}>
+            Regulations coverage is currently available for U.S. states.
+          </Text>
+          <Text style={{ color: colors.cardTextMuted, fontSize: 13, textAlign: 'center', marginTop: 10, lineHeight: 19 }}>
+            The rest of Reel-Smart Pro still works. Check with the local fishing authority before you
+            keep a fish.
           </Text>
         </View>
       ) : loading ? (
@@ -727,17 +807,11 @@ export default function RegulationsScreen() {
         </View>
       ) : loadError ? (
         <View style={[styles.card, { margin: 16, padding: 20, alignItems: 'center' }]}>
-          <Text
-            style={{
-              color: officialSourceUrl ? colors.cardText : '#FCA5A5',
-              fontSize: 14,
-              textAlign: 'center',
-              lineHeight: 21,
-            }}
-          >
-            {officialSourceUrl
-              ? `Check current rules and limits with ${officialAgency ?? 'the state agency'}.`
-              : loadError}
+          <Text style={{ color: colors.cardText, fontSize: 13, fontWeight: '800', marginBottom: 8 }}>
+            U.S. state regulations · {stateName(selectedState)}
+          </Text>
+          <Text style={{ color: '#FCA5A5', fontSize: 14, textAlign: 'center', lineHeight: 21 }}>
+            {loadError}
           </Text>
           {officialSourceUrl ? (
             <TouchableOpacity
@@ -757,24 +831,29 @@ export default function RegulationsScreen() {
               </Text>
             </TouchableOpacity>
           ) : null}
-          {saltwaterUrl ? (
+          {officialSaltwaterUrl ? (
             <TouchableOpacity
               accessibilityRole="link"
-              onPress={() => Linking.openURL(saltwaterUrl)}
-              style={{
-                marginTop: 14,
-                paddingHorizontal: 18,
-                paddingVertical: 11,
-                borderRadius: 10,
-                borderWidth: 1,
-                borderColor: colors.cardBorder,
-              }}
+              onPress={() => Linking.openURL(officialSaltwaterUrl)}
+              style={{ marginTop: 14 }}
             >
-              <Text style={{ color: tealLight, fontSize: 13, fontWeight: '700', textAlign: 'center' }}>
+              <Text style={{ color: tealLight, fontSize: 13, fontWeight: '700' }}>
                 Open saltwater rules
               </Text>
             </TouchableOpacity>
           ) : null}
+          <Text style={{ color: colors.cardTextMuted, fontSize: 12, textAlign: 'center', marginTop: 14, lineHeight: 18 }}>
+            State rules do not cover every water. Federal waters have separate rules.
+          </Text>
+          <TouchableOpacity
+            accessibilityRole="link"
+            onPress={() => Linking.openURL(NOAA_URL)}
+            style={{ marginTop: 8 }}
+          >
+            <Text style={{ color: tealLight, fontSize: 12, fontWeight: '700' }}>
+              NOAA fishing resources
+            </Text>
+          </TouchableOpacity>
           <TouchableOpacity
             onPress={() => load(selectedState)}
             style={{
@@ -1069,6 +1148,16 @@ export default function RegulationsScreen() {
 const styles = StyleSheet.create({
   bg: { flex: 1, backgroundColor: '#040B1C' },
   overlay: { backgroundColor: 'rgba(4, 11, 28, 0.52)' },
+  destinationChip: {
+    justifyContent: 'center',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderWidth: 1,
+    borderColor: cardBorder,
+    backgroundColor: 'rgba(45,212,191,0.12)',
+  },
+  destinationChipText: { fontSize: 12, fontWeight: '700', color: tealLight },
   logoCard: {
     backgroundColor: 'rgba(255,255,255,0.96)',
     borderRadius: 14,

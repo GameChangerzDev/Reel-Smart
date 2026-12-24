@@ -122,7 +122,7 @@ const MENU_ITEMS = [
     items: [
       {
         label: 'Fishing Regulations',
-        sub: 'Official rules for any state',
+        sub: 'Official U.S. state agency rules',
         icon: AlertCircle,
         color: '#F87171',
         bg: 'rgba(127,29,29,0.32)',
