@@ -759,7 +759,7 @@ export default function HomeScreen() {
                 Fishing Regulations
               </Text>
               <Text style={{ color: colors.textMuted, fontSize: 11, marginTop: 1 }}>
-                State-by-state rules, size & bag limits
+                Official rules for any state
               </Text>
             </View>
             <ChevronRight size={14} color={isDark ? 'rgba(239,68,68,0.6)' : '#A9362A'} />

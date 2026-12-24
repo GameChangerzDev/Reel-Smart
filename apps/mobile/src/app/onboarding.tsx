@@ -562,10 +562,9 @@ function SpeciesMockup({ tint }: { tint: string }) {
 // ── Mockup: Regulations ──
 function RegulationsMockup({ tint }: { tint: string }) {
   const rules = [
-    { icon: '📏', label: 'Min Size', value: '14 inches' },
-    { icon: '🎣', label: 'Daily Bag', value: '5 fish' },
-    { icon: '📅', label: 'Season', value: 'Jan 1 – Dec 31' },
-    { icon: '📝', label: 'License', value: 'Required' },
+    { icon: '📍', label: 'Your state', value: 'Detected' },
+    { icon: '🏛️', label: 'Source', value: 'State agency' },
+    { icon: '🔗', label: 'Official rules', value: 'Open' },
   ];
   return (
     <PhoneFrame tint={tint}>
@@ -580,7 +579,7 @@ function RegulationsMockup({ tint }: { tint: string }) {
         }}
       >
         <Text style={{ color: '#FCD34D', fontSize: 10, fontWeight: '800', textAlign: 'center' }}>
-          Florida · Largemouth Bass
+          Official state fishing rules
         </Text>
       </View>
       <View style={{ gap: 5 }}>
@@ -776,10 +775,10 @@ const SLIDES: Slide[] = [
     tint: TEAL,
     title: 'AI Fish\nIdentification',
     subtitle:
-      'Snap a photo of any catch. Our AI instantly names the species and shows local size limits.',
+      'Snap a photo of any catch. Our AI instantly names the species.',
     bullets: [
       { text: 'Powered by Google Vision AI' },
-      { text: 'Species name + regulations in seconds' },
+      { text: 'Species name in seconds' },
       { text: 'Works on freshwater & saltwater fish' },
     ],
     MockupComponent: FishIdMockup,
@@ -874,11 +873,11 @@ const SLIDES: Slide[] = [
     tint: '#FCD34D',
     title: 'Fishing\nRegulations',
     subtitle:
-      'State-by-state rules, bag limits, size minimums, and license requirements — always up to date.',
+      'Find and open the official fishing rules for your state or any state you choose.',
     bullets: [
-      { text: 'Regulations by state & species' },
-      { text: 'Size limits, bag limits, open seasons' },
-      { text: 'License info for your location' },
+      { text: 'Official state agency pages' },
+      { text: 'Detects your state, or pick another' },
+      { text: 'Confirm rules at the source before fishing' },
     ],
     MockupComponent: RegulationsMockup,
   },

@@ -86,7 +86,7 @@ const PRO_FEATURES = [
     color: '#A78BFA',
     bg: 'rgba(76,29,149,0.25)',
     title: 'Fishing Regulations',
-    desc: 'State-by-state rules, limits & license info',
+    desc: 'Open official rules for any state',
   },
   {
     icon: Trophy,

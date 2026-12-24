@@ -266,6 +266,7 @@ export default function RegulationsScreen() {
   const [loadError, setLoadError] = useState('');
   const [officialSourceUrl, setOfficialSourceUrl] = useState<string | null>(null);
   const [officialAgency, setOfficialAgency] = useState<string | null>(null);
+  const [saltwaterUrl, setSaltwaterUrl] = useState<string | null>(null);
   const [showPicker, setShowPicker] = useState(false);
   const [tab, setTab] = useState<'freshwater' | 'saltwater'>('freshwater');
 
@@ -316,6 +317,7 @@ export default function RegulationsScreen() {
     setLoadError('');
     setOfficialSourceUrl(null);
     setOfficialAgency(null);
+    setSaltwaterUrl(null);
     try {
       const res = await fetch(`${process.env.EXPO_PUBLIC_APP_URL}/api/regulations?state=${state}`);
       const payload = await res.json().catch(() => null);
@@ -328,6 +330,11 @@ export default function RegulationsScreen() {
             : null
         );
         setOfficialAgency(typeof payload?.officialAgency === 'string' ? payload.officialAgency : null);
+        setSaltwaterUrl(
+          typeof payload?.officialSaltwaterUrl === 'string' && payload.officialSaltwaterUrl.startsWith('https://')
+            ? payload.officialSaltwaterUrl
+            : null
+        );
         setLoadError(
           [payload?.error, payload?.detail].filter(Boolean).join(' ') ||
             `Regulations are unavailable (HTTP ${res.status}).`
@@ -469,8 +476,7 @@ export default function RegulationsScreen() {
             marginBottom: 28,
           }}
         >
-          Upgrade to Reel-Smart Pro to access state-by-state fishing regulations, bag limits, size
-          limits, and license information.
+          Upgrade to Reel-Smart Pro to find and open the official fishing rules for any state.
         </Text>
         <TouchableOpacity
           onPress={() => router.push('/paywall' as any)}
@@ -521,7 +527,7 @@ export default function RegulationsScreen() {
         </View>
         <Text style={[styles.pageTitle, { color: colors.text, textShadowColor: 'transparent' }]}>Fishing Regulations</Text>
         <Text style={{ color: colors.textSub, fontSize: 13, marginTop: 3 }}>
-          State-by-state rules, bag limits & size limits
+          Official fishing rules for any state
         </Text>
 
         {/* Reel-Smart Pro pill — shown when subscribed */}
@@ -721,8 +727,17 @@ export default function RegulationsScreen() {
         </View>
       ) : loadError ? (
         <View style={[styles.card, { margin: 16, padding: 20, alignItems: 'center' }]}>
-          <Text style={{ color: '#FCA5A5', fontSize: 14, textAlign: 'center', lineHeight: 21 }}>
-            {loadError}
+          <Text
+            style={{
+              color: officialSourceUrl ? colors.cardText : '#FCA5A5',
+              fontSize: 14,
+              textAlign: 'center',
+              lineHeight: 21,
+            }}
+          >
+            {officialSourceUrl
+              ? `Check current rules and limits with ${officialAgency ?? 'the state agency'}.`
+              : loadError}
           </Text>
           {officialSourceUrl ? (
             <TouchableOpacity
@@ -739,6 +754,24 @@ export default function RegulationsScreen() {
             >
               <Text style={{ color: tealLight, fontSize: 13, fontWeight: '700', textAlign: 'center' }}>
                 Open official rules{officialAgency ? ` — ${officialAgency}` : ''}
+              </Text>
+            </TouchableOpacity>
+          ) : null}
+          {saltwaterUrl ? (
+            <TouchableOpacity
+              accessibilityRole="link"
+              onPress={() => Linking.openURL(saltwaterUrl)}
+              style={{
+                marginTop: 14,
+                paddingHorizontal: 18,
+                paddingVertical: 11,
+                borderRadius: 10,
+                borderWidth: 1,
+                borderColor: colors.cardBorder,
+              }}
+            >
+              <Text style={{ color: tealLight, fontSize: 13, fontWeight: '700', textAlign: 'center' }}>
+                Open saltwater rules
               </Text>
             </TouchableOpacity>
           ) : null}
