@@ -161,3 +161,39 @@ it('saves a manual choice', async () => {
 
   expect(storage.setItem).toHaveBeenCalledWith('regulations.destination', 'GA');
 });
+
+it.each(['Use my location', 'Auto-detected'])(
+  'returns to the detected state when "%s" is tapped',
+  async (label) => {
+    storage.getItem.mockResolvedValue('AL');
+    getLocation.mockResolvedValue(found);
+    geocode.mockResolvedValue([{ isoCountryCode: 'US', region: 'South Carolina' }]);
+    await render();
+    await respond('AL');
+    expect(texts()).toContain('Results for AL');
+
+    // The picker stays closed: the control has to be visible on the screen itself.
+    const reset = renderer.root
+      .findAllByType(TouchableOpacity)
+      .find((b: any) =>
+        b.findAllByType(Text).some((t: any) => [t.props.children].flat().join('').includes(label))
+      );
+    await act(async () => reset.props.onPress());
+    await respond('SC');
+
+    expect(texts()).toContain('Results for SC');
+    expect(texts()).not.toContain('Use my location');
+    expect(storage.removeItem).toHaveBeenCalledWith('regulations.destination');
+  }
+);
+
+it('keeps a saved state and offers no reset while location is unavailable', async () => {
+  storage.getItem.mockResolvedValue('AL');
+  getLocation.mockResolvedValue({ location: null, permDenied: true });
+  await render();
+  await respond('AL');
+
+  expect(texts()).toContain('Results for AL');
+  expect(texts()).not.toContain('Use my location');
+  expect(storage.removeItem).not.toHaveBeenCalled();
+});

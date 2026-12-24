@@ -644,7 +644,9 @@ export default function RegulationsScreen() {
               <Text style={styles.locationPillText}>Detecting your location…</Text>
             </View>
           ) : detectedState && !locationError ? (
-            <View
+            <TouchableOpacity
+              disabled={selectedState === detectedState}
+              onPress={followMyLocation}
               style={[
                 styles.locationPill,
                 { borderColor: 'rgba(52,211,153,0.45)', backgroundColor: 'rgba(6,95,70,0.28)' },
@@ -657,7 +659,7 @@ export default function RegulationsScreen() {
                   ? ` · Showing ${stateName(selectedState)}`
                   : ''}
               </Text>
-            </View>
+            </TouchableOpacity>
           ) : locationError ? (
             <View
               style={[
@@ -672,6 +674,18 @@ export default function RegulationsScreen() {
             </View>
           ) : null}
         </View>
+
+        {detectedState && selectedState !== detectedState ? (
+          <TouchableOpacity
+            accessibilityRole="button"
+            onPress={followMyLocation}
+            style={[styles.destinationChip, { alignItems: 'center', marginTop: 10 }]}
+          >
+            <Text style={[styles.destinationChipText, !isDark && { color: colors.teal }]}>
+              Use my location
+            </Text>
+          </TouchableOpacity>
+        ) : null}
 
         {/* State selector */}
         <TouchableOpacity
@@ -720,11 +734,6 @@ export default function RegulationsScreen() {
             style={{ flexGrow: 0 }}
             contentContainerStyle={{ padding: 12, gap: 8, flexDirection: 'row' }}
           >
-            {detectedState && selectedState !== detectedState ? (
-              <TouchableOpacity onPress={followMyLocation} style={styles.destinationChip}>
-                <Text style={styles.destinationChipText}>Use my location</Text>
-              </TouchableOpacity>
-            ) : null}
             <TouchableOpacity
               onPress={() => chooseDestination(OUTSIDE_US)}
               style={styles.destinationChip}
