@@ -3,6 +3,7 @@
  * Returns a consistent set of color tokens based on the current light/dark mode setting.
  * Consume this in any screen to make it theme-aware without prop-drilling.
  */
+import { useColorScheme } from 'react-native';
 import { useSettings } from './useSettings';
 
 export type ThemeColors = {
@@ -60,46 +61,31 @@ const DARK: ThemeColors = {
 };
 
 // ── LIGHT ─────────────────────────────────────────────────────────────────────
-// Underwater shallow-reef theme: looking up through bright, clear tropical water.
-// Cards are frosted aqua glass; text stays white / light-cyan for legibility on
-// the rich-blue background that CoralBackground renders.
+// A calm, bright coastal palette with solid surfaces and high-contrast text.
 const LIGHT: ThemeColors = {
-  /** Ocean floor blue — mostly hidden behind the animated CoralBackground */
-  bg: '#0A4A6E',
-  /** Frosted aqua glass surface */
-  card: 'rgba(255,255,255,0.13)',
-  /** Bright cyan glass rim */
-  cardBorder: 'rgba(165,243,252,0.38)',
-  /** White on ocean-blue works perfectly */
-  text: '#FFFFFF',
-  /** Light aqua inside frosted cards */
-  cardText: '#E0F7FA',
-  /** Muted cyan-white for secondary card text */
-  cardTextMuted: 'rgba(165,243,252,0.62)',
-  /** Sky-through-water sub-heading */
-  textSub: 'rgba(178,236,255,0.88)',
-  /** Muted white placeholder / hint */
-  textMuted: 'rgba(255,255,255,0.48)',
-  /** Same bright teal accent — pops against the blue */
-  teal: '#2DD4BF',
-  /** Very gentle navy overlay over bg images */
-  overlay: 'rgba(0,30,70,0.18)',
-  /** Translucent frosted-glass input */
-  inputBg: 'rgba(255,255,255,0.11)',
-  /** Glassy unselected chip */
-  filterChip: 'rgba(255,255,255,0.09)',
-  /** Active chip: teal wash */
-  filterChipActive: 'rgba(45,212,191,0.28)',
-  /** Toggle track when off */
-  switchTrackOff: 'rgba(255,255,255,0.22)',
-  /** Deep-ocean header / tab bar background */
-  headerBg: 'rgba(5,50,90,0.9)',
-  /** Soft navy shadow */
-  shadow: 'rgba(0,20,55,0.38)',
+  bg: '#F2F7F8',
+  card: '#FFFFFF',
+  cardBorder: '#C9DDE1',
+  text: '#17333D',
+  cardText: '#17333D',
+  cardTextMuted: '#526B74',
+  textSub: '#315B66',
+  textMuted: '#526B74',
+  teal: '#0F766E',
+  overlay: 'rgba(18,48,58,0.08)',
+  inputBg: '#F2F7F8',
+  filterChip: '#EDF4F5',
+  filterChipActive: '#D7EFEB',
+  switchTrackOff: '#B9C9CE',
+  headerBg: '#FFFFFF',
+  shadow: 'rgba(18,48,58,0.12)',
 };
 
 export function useTheme() {
   const { getSetting } = useSettings();
-  const isDark = !getSetting('lightMode');
+  const systemScheme = useColorScheme();
+  const isDark = getSetting('automaticTheme')
+    ? systemScheme !== 'light'
+    : !getSetting('lightMode');
   return { isDark, colors: isDark ? DARK : LIGHT };
 }

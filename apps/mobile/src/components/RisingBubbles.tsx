@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Dimensions, View, Platform } from 'react-native';
-import AnimatedCoral from './AnimatedCoral';
+import { AnimatedFishOverlay } from './CoralBackground';
 
 const { width: SW, height: SH } = Dimensions.get('window');
 
@@ -123,7 +123,7 @@ export default function RisingBubbles() {
       pointerEvents="none"
       style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
     >
-      <AnimatedCoral />
+      <AnimatedFishOverlay palette="dark" />
       {activeBubbles.map((b, i) => (
         <Bubble key={i} {...b} />
       ))}

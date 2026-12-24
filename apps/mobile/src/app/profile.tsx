@@ -52,7 +52,9 @@ import { useAuth } from '@/utils/auth/useAuth';
 import { authFetch } from '@/utils/auth/getSession';
 import useUpload from '@/utils/useUpload';
 import BottomNavBar from '@/components/BottomNavBar';
+import CoralBackground from '@/components/CoralBackground';
 import RisingBubbles from '@/components/RisingBubbles';
+import { useTheme } from '@/utils/useTheme';
 import LogoBadge from '@/components/LogoBadge';
 import KeyboardAvoidingAnimatedView from '@/components/KeyboardAvoidingAnimatedView';
 import { useInAppPurchase } from '@/utils/iap';
@@ -81,15 +83,20 @@ import {
   SectionLabel,
 } from '@/components/profile/ProfileSections';
 
-const UNDERWATER_BG = `${process.env.EXPO_PUBLIC_APP_URL}/anything-uploads/67fc405a-0bd4-4a2a-b166-9ea82c079619.jpg`;
+const UNDERWATER_BG = require('../../assets/images/underwater-reef.jpg');
 const PRO_BADGE_URL =
   `${process.env.EXPO_PUBLIC_APP_URL}/anything-uploads/259f7140-6eba-462a-ac06-4668a8cd8a95.png`;
 const FB_PAGE_URL = 'https://www.facebook.com/profile.php?id=61593363863160';
 const REEL_SMART_SHARE_URL = 'https://reelsmart.app';
 
-const { tealLight, teal, cardBg, cardBorder, gold, goldLight } = PROFILE_COLORS;
-
 export default function ProfileScreen() {
+  const { isDark, colors } = useTheme();
+  const tealLight = isDark ? PROFILE_COLORS.tealLight : colors.teal;
+  const teal = colors.teal;
+  const cardBg = colors.card;
+  const cardBorder = colors.cardBorder;
+  const gold = PROFILE_COLORS.gold;
+  const goldLight = isDark ? PROFILE_COLORS.goldLight : '#8A5B00';
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { auth, signIn, signOut } = useAuth();
@@ -227,7 +234,7 @@ export default function ProfileScreen() {
         .then((d) => {
           if (Array.isArray(d)) setCatches(d);
         })
-        .catch((err) => console.error('[Profile] loadCatches error:', err));
+        .catch((err) => console.warn('[Profile] loadCatches unavailable:', err));
     }, [auth?.user?.id])
   );
 
@@ -448,6 +455,14 @@ export default function ProfileScreen() {
           type: 'success',
           message: 'Your Reel-Smart Pro subscription has been restored.',
         });
+      } else if (result?.error) {
+        setStatusBanner({
+          type: 'error',
+          message:
+            Platform.OS === 'android'
+              ? 'Could not connect to Google Play Billing to restore purchases. Please try again.'
+              : 'Could not restore purchases. Please try again.',
+        });
       } else {
         setStatusBanner({
           type: 'error',
@@ -535,26 +550,30 @@ export default function ProfileScreen() {
   // ─────────────────────────────────────────────────────────────────────────────
   if (!auth) {
     return (
-      <View style={{ flex: 1, backgroundColor: '#040B1C' }}>
-        <Image
-          source={{ uri: UNDERWATER_BG }}
-          style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
-          contentFit="cover"
-          cachePolicy="memory-disk"
-          pointerEvents="none"
-        />
-        <View
-          style={{
-            position: 'absolute',
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            backgroundColor: 'rgba(4, 11, 28, 0.58)',
-          }}
-          pointerEvents="none"
-        />
-        <RisingBubbles />
+      <View style={{ flex: 1, backgroundColor: colors.bg }}>
+        {isDark ? (
+          <>
+            <Image
+              source={UNDERWATER_BG}
+              style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
+              contentFit="cover"
+              cachePolicy="memory-disk"
+              pointerEvents="none"
+            />
+            <View
+              style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                backgroundColor: 'rgba(4, 11, 28, 0.58)',
+              }}
+              pointerEvents="none"
+            />
+            <RisingBubbles />
+          </>
+        ) : <CoralBackground />}
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
           <Animated.View
             style={{
@@ -635,7 +654,7 @@ export default function ProfileScreen() {
               <View
                 style={{
                   height: 1,
-                  backgroundColor: 'rgba(45,212,191,0.18)',
+                  backgroundColor: isDark ? 'rgba(45,212,191,0.18)' : '#D7EFEB',
                   width: '100%',
                   marginVertical: 4,
                 }}
@@ -670,7 +689,7 @@ export default function ProfileScreen() {
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: 8,
-                  backgroundColor: 'rgba(45,212,191,0.12)',
+                  backgroundColor: isDark ? 'rgba(45,212,191,0.12)' : '#E4F3F1',
                   borderRadius: 999,
                   paddingVertical: 14,
                   width: '100%',
@@ -725,26 +744,30 @@ export default function ProfileScreen() {
   // AUTHENTICATED — Pro Angler Profile
   // ─────────────────────────────────────────────────────────────────────────────
   return (
-    <View style={{ flex: 1, backgroundColor: '#040B1C' }}>
-      <Image
-        source={{ uri: UNDERWATER_BG }}
-        style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
-        contentFit="cover"
-        cachePolicy="memory-disk"
-        pointerEvents="none"
-      />
-      <View
-        style={{
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: 'rgba(4, 11, 28, 0.56)',
-        }}
-        pointerEvents="none"
-      />
-      <RisingBubbles />
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      {isDark ? (
+        <>
+          <Image
+            source={UNDERWATER_BG}
+            style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
+            contentFit="cover"
+            cachePolicy="memory-disk"
+            pointerEvents="none"
+          />
+          <View
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              backgroundColor: 'rgba(4, 11, 28, 0.56)',
+            }}
+            pointerEvents="none"
+          />
+          <RisingBubbles />
+        </>
+      ) : <CoralBackground />}
 
       {profileLoading ? (
         <View
@@ -755,7 +778,7 @@ export default function ProfileScreen() {
             right: 0,
             bottom: 0,
             zIndex: 10,
-            backgroundColor: 'rgba(4, 11, 28, 0.6)',
+            backgroundColor: isDark ? 'rgba(4, 11, 28, 0.6)' : 'rgba(242,247,248,0.82)',
             alignItems: 'center',
             justifyContent: 'center',
           }}
@@ -801,7 +824,7 @@ export default function ProfileScreen() {
                       accessibilityRole="button"
                       accessibilityLabel="Share angler profile"
                       style={{
-                        backgroundColor: 'rgba(45,212,191,0.12)',
+                        backgroundColor: isDark ? 'rgba(45,212,191,0.12)' : '#E4F3F1',
                         borderRadius: 999,
                         minWidth: 44,
                         minHeight: 44,
@@ -824,7 +847,7 @@ export default function ProfileScreen() {
                       accessibilityRole="button"
                       accessibilityLabel="Edit profile"
                       style={{
-                        backgroundColor: 'rgba(255,255,255,0.1)',
+                        backgroundColor: colors.inputBg,
                         borderRadius: 999,
                         paddingHorizontal: 16,
                         minHeight: 44,
@@ -835,8 +858,8 @@ export default function ProfileScreen() {
                         gap: 6,
                       }}
                     >
-                      <Edit3 size={16} color="#FFFFFF" />
-                      <Text style={{ color: '#FFF', fontSize: 13, fontWeight: '700' }}>
+                      <Edit3 size={16} color={colors.cardText} />
+                      <Text style={{ color: colors.cardText, fontSize: 13, fontWeight: '700' }}>
                         Edit Profile
                       </Text>
                     </TouchableOpacity>
@@ -846,19 +869,19 @@ export default function ProfileScreen() {
                       accessibilityRole="button"
                       accessibilityLabel="Discard edits"
                       style={{
-                        backgroundColor: 'rgba(255,255,255,0.1)',
+                        backgroundColor: colors.inputBg,
                         borderRadius: 999,
                         paddingHorizontal: 14,
                         minHeight: 44,
                         borderWidth: 1,
-                        borderColor: 'rgba(255,255,255,0.2)',
+                        borderColor: colors.cardBorder,
                         flexDirection: 'row',
                         alignItems: 'center',
                         gap: 6,
                       }}
                     >
-                      <X size={16} color="rgba(255,255,255,0.75)" />
-                      <Text style={{ color: 'rgba(255,255,255,0.8)', fontSize: 13, fontWeight: '700' }}>
+                      <X size={16} color={colors.cardTextMuted} />
+                      <Text style={{ color: colors.cardText, fontSize: 13, fontWeight: '700' }}>
                         Discard
                       </Text>
                     </TouchableOpacity>
@@ -866,8 +889,8 @@ export default function ProfileScreen() {
                 </View>
               </View>
 
-              <Text style={{ color: '#FFF', fontSize: 26, fontWeight: '900' }}>Angler Profile</Text>
-              <Text style={{ color: PROFILE_COLORS.mutedText, fontSize: 13, marginTop: 2 }}>
+              <Text style={{ color: colors.text, fontSize: 26, fontWeight: '900' }}>Angler Profile</Text>
+              <Text style={{ color: colors.textSub, fontSize: 13, marginTop: 2 }}>
                 Your personal fishing log, gear preferences, and account settings
               </Text>
             </View>
@@ -886,21 +909,19 @@ export default function ProfileScreen() {
                   alignItems: 'center',
                   justifyContent: 'space-between',
                   gap: 10,
-                  backgroundColor:
-                    statusBanner.type === 'success'
-                      ? 'rgba(16, 185, 129, 0.18)'
-                      : 'rgba(239, 68, 68, 0.18)',
+                  backgroundColor: statusBanner.type === 'success'
+                    ? (isDark ? 'rgba(16, 185, 129, 0.18)' : '#EAF7EE')
+                    : (isDark ? 'rgba(239, 68, 68, 0.18)' : '#FEF0EF'),
                   borderWidth: 1,
-                  borderColor:
-                    statusBanner.type === 'success'
-                      ? 'rgba(52, 211, 153, 0.45)'
-                      : 'rgba(248, 113, 113, 0.45)',
+                  borderColor: statusBanner.type === 'success'
+                    ? (isDark ? 'rgba(52, 211, 153, 0.45)' : '#A9D7B5')
+                    : (isDark ? 'rgba(248, 113, 113, 0.45)' : '#E8B9B5'),
                 }}
               >
                 <Text
                   style={{
                     flex: 1,
-                    color: statusBanner.type === 'success' ? '#6EE7B7' : '#FCA5A5',
+                    color: statusBanner.type === 'success' ? (isDark ? '#6EE7B7' : '#166534') : (isDark ? '#FCA5A5' : '#B42318'),
                     fontSize: 13,
                     fontWeight: '600',
                   }}
@@ -913,7 +934,7 @@ export default function ProfileScreen() {
                   accessibilityLabel="Dismiss message"
                   style={{ padding: 4 }}
                 >
-                  <X size={16} color="rgba(255,255,255,0.65)" />
+                  <X size={16} color={colors.cardTextMuted} />
                 </TouchableOpacity>
               </View>
             ) : null}
@@ -922,7 +943,7 @@ export default function ProfileScreen() {
             <View style={{ marginHorizontal: 16, marginBottom: 20 }}>
               <View
                 style={{
-                  backgroundColor: 'rgba(8,20,45,0.86)',
+                  backgroundColor: cardBg,
                   borderRadius: 20,
                   borderWidth: 1.5,
                   borderColor: editing ? 'rgba(245,158,11,0.55)' : cardBorder,
@@ -995,7 +1016,7 @@ export default function ProfileScreen() {
                       accessibilityRole="button"
                       accessibilityLabel={currentAvatar ? 'Change photo' : 'Upload photo'}
                       style={{
-                        backgroundColor: 'rgba(45,212,191,0.16)',
+                        backgroundColor: isDark ? 'rgba(45,212,191,0.16)' : '#E4F3F1',
                         borderRadius: 999,
                         paddingHorizontal: 14,
                         paddingVertical: 8,
@@ -1026,7 +1047,7 @@ export default function ProfileScreen() {
                           borderColor: 'rgba(248,113,113,0.35)',
                         }}
                       >
-                        <Text style={{ color: '#FCA5A5', fontSize: 12, fontWeight: '700' }}>
+                        <Text style={{ color: isDark ? '#FCA5A5' : '#B42318', fontSize: 12, fontWeight: '700' }}>
                           Remove
                         </Text>
                       </TouchableOpacity>
@@ -1039,10 +1060,10 @@ export default function ProfileScreen() {
                     value={draft.display_name}
                     onChangeText={(v) => setDraftField('display_name', v)}
                     placeholder="Angler display name"
-                    placeholderTextColor="rgba(255,255,255,0.3)"
+                    placeholderTextColor={colors.textMuted}
                     accessibilityLabel="Angler display name"
                     style={{
-                      color: '#FFF',
+                      color: colors.cardText,
                       fontSize: 20,
                       fontWeight: '800',
                       textAlign: 'center',
@@ -1053,7 +1074,7 @@ export default function ProfileScreen() {
                     }}
                   />
                 ) : (
-                  <Text style={{ color: '#FFF', fontSize: 22, fontWeight: '900', textAlign: 'center' }}>
+                  <Text style={{ color: colors.cardText, fontSize: 22, fontWeight: '900', textAlign: 'center' }}>
                     {displayName}
                   </Text>
                 )}
@@ -1065,7 +1086,7 @@ export default function ProfileScreen() {
                 ) : null}
 
                 {auth.user?.email ? (
-                  <Text style={{ color: 'rgba(165,243,252,0.55)', fontSize: 12, marginTop: 3 }}>
+                  <Text style={{ color: colors.textSub, fontSize: 12, marginTop: 3 }}>
                     {auth.user.email}
                   </Text>
                 ) : null}
@@ -1097,7 +1118,7 @@ export default function ProfileScreen() {
                 ) : (
                   <View
                     style={{
-                      backgroundColor: 'rgba(45,212,191,0.12)',
+                      backgroundColor: isDark ? 'rgba(45,212,191,0.12)' : '#E4F3F1',
                       borderRadius: 999,
                       paddingHorizontal: 12,
                       paddingVertical: 5,
@@ -1115,7 +1136,7 @@ export default function ProfileScreen() {
                 {!editing && profile.bio ? (
                   <Text
                     style={{
-                      color: 'rgba(255,255,255,0.78)',
+                      color: colors.cardText,
                       fontSize: 13,
                       textAlign: 'center',
                       lineHeight: 19,
@@ -1272,12 +1293,12 @@ export default function ProfileScreen() {
                                 ? 'rgba(45,212,191,0.28)'
                                 : 'rgba(255,255,255,0.07)',
                               borderWidth: 1,
-                              borderColor: selected ? tealLight : 'rgba(255,255,255,0.16)',
+                              borderColor: selected ? tealLight : colors.cardBorder,
                             }}
                           >
                             <Text
                               style={{
-                                color: selected ? tealLight : 'rgba(255,255,255,0.6)',
+                                color: selected ? tealLight : colors.cardTextMuted,
                                 fontSize: 12,
                                 fontWeight: '700',
                               }}
@@ -1345,12 +1366,12 @@ export default function ProfileScreen() {
                                 ? 'rgba(45,212,191,0.28)'
                                 : 'rgba(255,255,255,0.07)',
                               borderWidth: 1,
-                              borderColor: selected ? tealLight : 'rgba(255,255,255,0.16)',
+                              borderColor: selected ? tealLight : colors.cardBorder,
                             }}
                           >
                             <Text
                               style={{
-                                color: selected ? tealLight : 'rgba(255,255,255,0.6)',
+                                color: selected ? tealLight : colors.cardTextMuted,
                                 fontSize: 13,
                                 fontWeight: '700',
                               }}
@@ -1418,12 +1439,12 @@ export default function ProfileScreen() {
                                 ? 'rgba(45,212,191,0.28)'
                                 : 'rgba(255,255,255,0.07)',
                               borderWidth: 1,
-                              borderColor: selected ? tealLight : 'rgba(255,255,255,0.16)',
+                              borderColor: selected ? tealLight : colors.cardBorder,
                             }}
                           >
                             <Text
                               style={{
-                                color: selected ? tealLight : 'rgba(255,255,255,0.6)',
+                                color: selected ? tealLight : colors.cardTextMuted,
                                 fontSize: 12,
                                 fontWeight: '700',
                               }}
@@ -1545,12 +1566,12 @@ export default function ProfileScreen() {
                                 ? 'rgba(45,212,191,0.28)'
                                 : 'rgba(255,255,255,0.07)',
                               borderWidth: 1,
-                              borderColor: selected ? tealLight : 'rgba(255,255,255,0.16)',
+                              borderColor: selected ? tealLight : colors.cardBorder,
                             }}
                           >
                             <Text
                               style={{
-                                color: selected ? tealLight : 'rgba(255,255,255,0.6)',
+                                color: selected ? tealLight : colors.cardTextMuted,
                                 fontSize: 12,
                                 fontWeight: '700',
                               }}
@@ -1570,7 +1591,7 @@ export default function ProfileScreen() {
                             paddingHorizontal: 10,
                             paddingVertical: 5,
                             borderRadius: 999,
-                            backgroundColor: 'rgba(45,212,191,0.14)',
+                            backgroundColor: isDark ? 'rgba(45,212,191,0.14)' : '#E4F3F1',
                             borderWidth: 1,
                             borderColor: cardBorder,
                           }}
@@ -1582,7 +1603,7 @@ export default function ProfileScreen() {
                       ))}
                     </View>
                   ) : (
-                    <Text style={{ fontSize: 15, color: 'rgba(255,255,255,0.34)', marginTop: 2 }}>
+                    <Text style={{ fontSize: 15, color: colors.textMuted, marginTop: 2 }}>
                       Not set
                     </Text>
                   )}
@@ -1629,12 +1650,12 @@ export default function ProfileScreen() {
                               ? 'rgba(45,212,191,0.24)'
                               : 'rgba(255,255,255,0.06)',
                             borderWidth: 1,
-                            borderColor: selected ? tealLight : 'rgba(255,255,255,0.14)',
+                            borderColor: selected ? tealLight : colors.cardBorder,
                           }}
                         >
                           <Text
                             style={{
-                              color: selected ? tealLight : 'rgba(255,255,255,0.6)',
+                              color: selected ? tealLight : colors.cardTextMuted,
                               fontSize: 12,
                               fontWeight: '800',
                             }}
@@ -1671,7 +1692,7 @@ export default function ProfileScreen() {
                 {isSubscribed ? (
                   <View
                     style={{
-                      backgroundColor: 'rgba(20,12,2,0.88)',
+                      backgroundColor: isDark ? 'rgba(20,12,2,0.88)' : '#FFFAEB',
                       borderRadius: 18,
                       padding: 18,
                       borderWidth: 1.5,
@@ -1718,7 +1739,7 @@ export default function ProfileScreen() {
                             </Text>
                           </View>
                         </View>
-                        <Text style={{ color: 'rgba(165,243,252,0.6)', fontSize: 12, marginTop: 3 }}>
+                        <Text style={{ color: colors.cardTextMuted, fontSize: 12, marginTop: 3 }}>
                           All features unlocked · Synced to {auth.user?.email}
                         </Text>
                       </View>
@@ -1744,7 +1765,7 @@ export default function ProfileScreen() {
                       <Text style={{ color: tealLight, fontSize: 13, fontWeight: '700', flex: 1 }}>
                         Manage / Change Plan
                       </Text>
-                      <Text style={{ color: 'rgba(255,255,255,0.4)', fontSize: 11 }}>
+                      <Text style={{ color: colors.cardTextMuted, fontSize: 11 }}>
                         {Platform.OS === 'android'
                           ? 'Google Play ›'
                           : Platform.OS === 'ios'
@@ -1799,7 +1820,7 @@ export default function ProfileScreen() {
                         <Text style={{ color: goldLight, fontSize: 15, fontWeight: '800' }}>
                           Upgrade to Reel-Smart Pro
                         </Text>
-                        <Text style={{ color: 'rgba(165,243,252,0.55)', fontSize: 12, marginTop: 2 }}>
+                        <Text style={{ color: colors.textSub, fontSize: 12, marginTop: 2 }}>
                           Fishing Maps · Achievements · Tides · AI Fish ID
                         </Text>
                       </View>
@@ -1827,7 +1848,7 @@ export default function ProfileScreen() {
                     alignItems: 'center',
                     gap: 10,
                     marginTop: 10,
-                    backgroundColor: 'rgba(45,212,191,0.08)',
+                    backgroundColor: isDark ? 'rgba(45,212,191,0.08)' : '#E4F3F1',
                     borderRadius: 12,
                     padding: 13,
                     minHeight: 48,
@@ -1872,12 +1893,12 @@ export default function ProfileScreen() {
                 >
                   <ShieldCheck size={18} color={tealLight} style={{ marginTop: 2 }} />
                   <View style={{ flex: 1 }}>
-                    <Text style={{ color: '#FFF', fontSize: 13, fontWeight: '700' }}>
+                    <Text style={{ color: colors.cardText, fontSize: 13, fontWeight: '700' }}>
                       Passwordless Email-Code Sign-In
                     </Text>
                     <Text
                       style={{
-                        color: 'rgba(255,255,255,0.52)',
+                        color: colors.cardTextMuted,
                         fontSize: 12,
                         marginTop: 3,
                         lineHeight: 17,
@@ -1904,10 +1925,10 @@ export default function ProfileScreen() {
                 >
                   <Bell size={18} color={tealLight} />
                   <View style={{ flex: 1 }}>
-                    <Text style={{ color: '#FFF', fontSize: 13, fontWeight: '700' }}>
+                    <Text style={{ color: colors.cardText, fontSize: 13, fontWeight: '700' }}>
                       Fishing Notifications
                     </Text>
-                    <Text style={{ color: 'rgba(255,255,255,0.5)', fontSize: 11, marginTop: 3 }}>
+                    <Text style={{ color: colors.cardTextMuted, fontSize: 11, marginTop: 3 }}>
                       Bite alerts, weather tips, and fishing reminders
                     </Text>
                   </View>
@@ -1935,10 +1956,10 @@ export default function ProfileScreen() {
                 >
                   <Check size={18} color={tealLight} />
                   <View style={{ flex: 1 }}>
-                    <Text style={{ color: '#FFF', fontSize: 13, fontWeight: '700' }}>
+                    <Text style={{ color: colors.cardText, fontSize: 13, fontWeight: '700' }}>
                       Auto-Save Identified Catches
                     </Text>
-                    <Text style={{ color: 'rgba(255,255,255,0.5)', fontSize: 11, marginTop: 3 }}>
+                    <Text style={{ color: colors.cardTextMuted, fontSize: 11, marginTop: 3 }}>
                       Automatically add AI-identified fish to your catch log
                     </Text>
                   </View>
@@ -1969,10 +1990,10 @@ export default function ProfileScreen() {
                 >
                   <Navigation size={18} color={tealLight} />
                   <View style={{ flex: 1 }}>
-                    <Text style={{ color: '#FFF', fontSize: 13, fontWeight: '700' }}>
+                    <Text style={{ color: colors.cardText, fontSize: 13, fontWeight: '700' }}>
                       Location Permissions
                     </Text>
-                    <Text style={{ color: 'rgba(255,255,255,0.5)', fontSize: 11, marginTop: 3 }}>
+                    <Text style={{ color: colors.cardTextMuted, fontSize: 11, marginTop: 3 }}>
                       Status:{' '}
                       {locationStatus === 'granted'
                         ? 'Allowed · Open App Settings to change'
@@ -2000,10 +2021,10 @@ export default function ProfileScreen() {
                 >
                   <SettingsIcon size={18} color={tealLight} />
                   <View style={{ flex: 1 }}>
-                    <Text style={{ color: '#FFF', fontSize: 13, fontWeight: '700' }}>
+                    <Text style={{ color: colors.cardText, fontSize: 13, fontWeight: '700' }}>
                       Privacy & Display Settings
                     </Text>
-                    <Text style={{ color: 'rgba(255,255,255,0.5)', fontSize: 11, marginTop: 3 }}>
+                    <Text style={{ color: colors.cardTextMuted, fontSize: 11, marginTop: 3 }}>
                       Privacy controls, map style, and catch log layout
                     </Text>
                   </View>
@@ -2044,7 +2065,7 @@ export default function ProfileScreen() {
                       width: 40,
                       height: 40,
                       borderRadius: 20,
-                      backgroundColor: 'rgba(45,212,191,0.15)',
+                      backgroundColor: isDark ? 'rgba(45,212,191,0.15)' : '#E4F3F1',
                       alignItems: 'center',
                       justifyContent: 'center',
                       borderWidth: 1,
@@ -2054,10 +2075,10 @@ export default function ProfileScreen() {
                     <Share2 size={18} color={tealLight} />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={{ color: '#FFF', fontSize: 14, fontWeight: '700' }}>
+                    <Text style={{ color: colors.cardText, fontSize: 14, fontWeight: '700' }}>
                       Share My Angler Profile
                     </Text>
-                    <Text style={{ color: 'rgba(165,243,252,0.48)', fontSize: 12, marginTop: 2 }}>
+                    <Text style={{ color: colors.textSub, fontSize: 12, marginTop: 2 }}>
                       Share catches, species & achievements
                     </Text>
                   </View>
@@ -2092,10 +2113,10 @@ export default function ProfileScreen() {
                     <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 20 }}>f</Text>
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={{ color: '#FFF', fontSize: 14, fontWeight: '700' }}>
+                    <Text style={{ color: colors.cardText, fontSize: 14, fontWeight: '700' }}>
                       Reel-Smart on Facebook
                     </Text>
-                    <Text style={{ color: 'rgba(165,243,252,0.48)', fontSize: 12, marginTop: 2 }}>
+                    <Text style={{ color: colors.textSub, fontSize: 12, marginTop: 2 }}>
                       Follow for tips, events & community catches
                     </Text>
                   </View>
@@ -2120,7 +2141,7 @@ export default function ProfileScreen() {
                       width: 40,
                       height: 40,
                       borderRadius: 20,
-                      backgroundColor: 'rgba(45,212,191,0.12)',
+                      backgroundColor: isDark ? 'rgba(45,212,191,0.12)' : '#E4F3F1',
                       alignItems: 'center',
                       justifyContent: 'center',
                       borderWidth: 1,
@@ -2130,10 +2151,10 @@ export default function ProfileScreen() {
                     <Fish size={18} color={tealLight} />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={{ color: '#FFF', fontSize: 14, fontWeight: '700' }}>
+                    <Text style={{ color: colors.cardText, fontSize: 14, fontWeight: '700' }}>
                       Community Feed
                     </Text>
-                    <Text style={{ color: 'rgba(165,243,252,0.48)', fontSize: 12, marginTop: 2 }}>
+                    <Text style={{ color: colors.textSub, fontSize: 12, marginTop: 2 }}>
                       View & share catches and fishing tips
                     </Text>
                   </View>
@@ -2205,7 +2226,7 @@ export default function ProfileScreen() {
               </TouchableOpacity>
               <Text
                 style={{
-                  color: 'rgba(255,255,255,0.32)',
+                  color: colors.textMuted,
                   fontSize: 11,
                   textAlign: 'center',
                   marginTop: 8,
@@ -2253,12 +2274,12 @@ export default function ProfileScreen() {
                 borderRadius: 12,
                 alignItems: 'center',
                 justifyContent: 'center',
-                backgroundColor: 'rgba(255,255,255,0.09)',
+                backgroundColor: colors.inputBg,
                 borderWidth: 1,
-                borderColor: 'rgba(255,255,255,0.2)',
+                borderColor: colors.cardBorder,
               }}
             >
-              <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 14, fontWeight: '700' }}>
+              <Text style={{ color: colors.cardText, fontSize: 14, fontWeight: '700' }}>
                 Discard
               </Text>
             </TouchableOpacity>

@@ -302,6 +302,13 @@ export default function UpgradeSheet({
       Alert.alert('Restored!', 'Your Pro subscription has been restored.');
       onSuccess?.();
       onClose();
+    } else if (result?.error) {
+      Alert.alert(
+        'Restore Unavailable',
+        Platform.OS === 'android'
+          ? 'Could not connect to Google Play Billing to restore purchases. Please check your connection and try again.'
+          : 'Could not connect to the App Store to restore purchases. Please check your connection and try again.'
+      );
     } else {
       Alert.alert('Nothing to Restore', 'No previous purchase found for this account.');
     }

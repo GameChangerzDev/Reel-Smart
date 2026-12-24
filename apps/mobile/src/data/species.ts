@@ -21,7 +21,6 @@ export interface Species {
   preferredBait: string[];
   bestSeason: string[];
   bestTimes: string[];
-  regulations: string;
   conservationStatus: ConservationStatus;
   description: string;
   funFact: string;
@@ -62,8 +61,6 @@ export const FRESHWATER_SPECIES_BASE: Species[] = [
     ],
     bestSeason: ['Spring', 'Summer', 'Fall'],
     bestTimes: ['Early morning (dawn–9am)', 'Late evening (5pm–dusk)', 'Overcast days'],
-    regulations:
-      'Slot limits vary by state. Many areas require 14–18" minimum length. Check local regulations before fishing.',
     conservationStatus: 'Least Concern',
     description:
       'The most popular game fish in North America. Known for explosive strikes and acrobatic fights. Thrives in warm, vegetated waters across the US.',
@@ -104,8 +101,6 @@ export const FRESHWATER_SPECIES_BASE: Species[] = [
     ],
     bestSeason: ['Spring', 'Fall'],
     bestTimes: ['Early morning', 'Evening', 'Night during summer'],
-    regulations:
-      'Minimum size 12" in most states. Catch-and-release encouraged for trophy fish. Verify state-specific rules.',
     conservationStatus: 'Least Concern',
     description:
       'Pound-for-pound one of the hardest fighting freshwater fish. Prefers clear, cooler rivers and lakes with rocky structure.',
@@ -134,8 +129,6 @@ export const FRESHWATER_SPECIES_BASE: Species[] = [
     preferredBait: ['Worms', 'Crickets', 'Small jigs', 'Flies', 'Beetles', 'Corn'],
     bestSeason: ['Spring', 'Summer'],
     bestTimes: ['Mid-morning to early afternoon', 'Evening during summer'],
-    regulations:
-      'Generous bag limits in most states (25–50 per day). No minimum size in many areas. Great beginner fish.',
     conservationStatus: 'Least Concern',
     description:
       'The quintessential panfish. Great for beginners and kids due to their abundance and willingness to bite. Excellent table fare.',
@@ -175,8 +168,6 @@ export const FRESHWATER_SPECIES_BASE: Species[] = [
     ],
     bestSeason: ['Spring', 'Fall', 'Winter'],
     bestTimes: ['Dawn and dusk', 'Night fishing under lights', 'Overcast days'],
-    regulations:
-      'Bag limits typically 25–30 fish per day. Minimum size 9–10" in regulated areas. Check state rules.',
     conservationStatus: 'Least Concern',
     description:
       'One of the most popular panfish in America. Delicious flavor and found in large schools. Called "Speckled Bass" or "Papermouths" by anglers.',
@@ -217,8 +208,6 @@ export const FRESHWATER_SPECIES_BASE: Species[] = [
     ],
     bestSeason: ['Summer', 'Spring'],
     bestTimes: ['Night (best)', 'Dusk and dawn', 'After heavy rains'],
-    regulations:
-      'Bag limits 10–25 fish per day in most states. No minimum size in many areas. Trophy fish (over 30 lbs) increasingly protected.',
     conservationStatus: 'Least Concern',
     description:
       'One of the most widely distributed and popular fish in North America. Excellent eating and will take a wide variety of baits.',
@@ -254,8 +243,6 @@ export const FRESHWATER_SPECIES_BASE: Species[] = [
     ],
     bestSeason: ['Spring', 'Fall', 'Winter'],
     bestTimes: ['Early morning', 'Evening', 'Overcast days'],
-    regulations:
-      'Heavily regulated. Many trophy streams require catch-and-release. Check state/federal regulations — varies widely.',
     conservationStatus: 'Least Concern',
     description:
       "America's favorite trout and a cornerstone of fly fishing culture. Requires cold, clean water and is an indicator of ecosystem health.",
@@ -295,8 +282,6 @@ export const FRESHWATER_SPECIES_BASE: Species[] = [
     ],
     bestSeason: ['Early Spring', 'Fall', 'Winter (ice fishing)'],
     bestTimes: ['Morning', 'Evening', 'Overcast periods'],
-    regulations:
-      'Size and bag limits vary significantly. Many trophy fisheries are catch-and-release only. Steel leaders required — sharp teeth.',
     conservationStatus: 'Least Concern',
     description:
       'An apex predator of northern waters. Known for ferocious strikes and powerful runs. Requires wire leaders due to extremely sharp teeth.',
@@ -336,8 +321,6 @@ export const FRESHWATER_SPECIES_BASE: Species[] = [
     ],
     bestSeason: ['Spring', 'Fall', 'Winter (ice fishing)'],
     bestTimes: ['At night (very light-sensitive)', 'Dusk and dawn', 'Overcast/windy days'],
-    regulations:
-      'Minimum size typically 15–18". Bag limits of 6 fish per day in many states. Heavily managed in the Great Lakes region.',
     conservationStatus: 'Least Concern',
     description:
       'The most sought-after eating fish in North America. Their light-sensitive eyes make them most active at dawn, dusk, and night.',
@@ -380,8 +363,6 @@ const FRESHWATER_EXTRAS: Species[] = [
     ],
     bestSeason: ['Fall', 'Early Spring', 'Summer evenings'],
     bestTimes: ['Dawn and dusk', 'Overcast days with chop', 'Post-cold front calm'],
-    regulations:
-      'Strictly regulated. Minimum 36–54" depending on state. Most anglers practice catch-and-release. Handle with care — sharp teeth and gills.',
     conservationStatus: 'Regulated',
     description:
       'The "Fish of Ten Thousand Casts" — North America\'s largest freshwater predator and the ultimate trophy for freshwater anglers. Requires patience, large gear, and wire leaders.',
@@ -417,8 +398,6 @@ const FRESHWATER_EXTRAS: Species[] = [
     ],
     bestSeason: ['Spring', 'Winter (ice fishing)', 'Fall'],
     bestTimes: ['Morning and evening', 'Active all day in winter under ice', 'Follow the school'],
-    regulations:
-      'Generous bag limits (25–50). No minimum size in most areas. Hugely popular ice fishing target in the Midwest and Great Lakes.',
     conservationStatus: 'Least Concern',
     description:
       'One of the best-tasting freshwater fish in North America. Schools tightly and can provide non-stop action. A staple of Midwest ice fishing culture.',
@@ -459,8 +438,6 @@ const FRESHWATER_EXTRAS: Species[] = [
     ],
     bestSeason: ['Spring', 'Fall', 'Summer (high elevation)'],
     bestTimes: ['Early morning before 9am', 'Evening hatch', 'Cloudy afternoons'],
-    regulations:
-      'Heavily regulated in most states. Many streams are catch-and-release fly fishing only. Often strictly limited in wilderness areas.',
     conservationStatus: 'Least Concern',
     description:
       'The most beautiful native trout of eastern North America. A symbol of clean water and wilderness. Prized equally by fly fishers for looks, taste, and habitat.',
@@ -504,8 +481,6 @@ const FRESHWATER_EXTRAS: Species[] = [
       'Late evening during hatches',
       'Early morning',
     ],
-    regulations:
-      'Varies widely. Many trophy fisheries catch-and-release only. Stocked heavily in many states — check wild vs. stocked regulations.',
     conservationStatus: 'Least Concern',
     description:
       'Originally from Europe, now one of the most popular sport fish in the US. Known for being highly selective and difficult to fool. Large brown trout are mostly nocturnal.',
@@ -550,8 +525,6 @@ const FRESHWATER_EXTRAS: Species[] = [
       'Evening',
       'Calm sunny days watching for feeding fish',
     ],
-    regulations:
-      'Few restrictions in the US. Considered invasive in many waters — some states prohibit live release. No bag limits in most areas.',
     conservationStatus: 'Least Concern',
     description:
       'Wildly underrated in the US but considered elite sport fish in Europe. Carp fight incredibly hard, grow enormous, and are very cunning. Growing cult following in the US.',
@@ -590,8 +563,6 @@ export const SALTWATER_SPECIES_BASE: Species[] = [
     ],
     bestSeason: ['Fall', 'Spring', 'Summer'],
     bestTimes: ['Incoming/outgoing tides', 'Early morning', 'Late afternoon'],
-    regulations:
-      'Slot limits common (18–27"). One fish over slot per day in many states. Check Gulf/Atlantic state regulations.',
     conservationStatus: 'Least Concern',
     description:
       'One of the most exciting inshore targets. Known for tailing in shallow water and making powerful runs. Iconic species of the Gulf and Atlantic coasts.',
@@ -625,8 +596,6 @@ export const SALTWATER_SPECIES_BASE: Species[] = [
     preferredBait: ['Live pilchards', 'Pinfish', 'MirrOlure lures', 'Topwater plugs', 'Jerkbaits'],
     bestSeason: ['Summer', 'Spring', 'Fall'],
     bestTimes: ['Outgoing tide at night under lights', 'Dawn at inlets', 'After storms'],
-    regulations:
-      'Protected in many areas. Florida: slot limit 28–33" Atlantic, 28–32" Gulf. Closed seasons Dec–Jan. Verify current rules.',
     conservationStatus: 'Near Threatened',
     description:
       'The holy grail of inshore fishing. Cold-sensitive and only found in warm coastal waters. Known for powerful runs and line-cutting gill plates.',
@@ -670,8 +639,6 @@ export const SALTWATER_SPECIES_BASE: Species[] = [
       'Slack tides around passes',
       'Night under bridge lights',
     ],
-    regulations:
-      'Mostly catch-and-release. Florida requires a $50 tarpon tag to keep one. IGFA rules require immediate release in tournaments.',
     conservationStatus: 'Vulnerable',
     description:
       'The "Silver King" — one of the most thrilling sport fish in the world. Jumps 10+ feet out of the water when hooked. Primarily catch-and-release.',
@@ -711,8 +678,6 @@ export const SALTWATER_SPECIES_BASE: Species[] = [
     ],
     bestSeason: ['Fall (migration)', 'Summer', 'Spring'],
     bestTimes: ['Outgoing tide', 'Night gigging', 'Around structure and channel edges'],
-    regulations:
-      'Minimum size 12–14". Bag limits of 10 fish per day in most Gulf states. Fall run triggers strict regulations. Verify current closures.',
     conservationStatus: 'Regulated',
     description:
       'Masters of camouflage that lie flat on the bottom. Delicious white, flaky meat. The fall "flounder run" is one of the most anticipated events in coastal fishing.',
@@ -752,8 +717,6 @@ export const SALTWATER_SPECIES_BASE: Species[] = [
     ],
     bestSeason: ['Fall', 'Winter', 'Spring'],
     bestTimes: ['Early morning on grass flats', 'Overcast days', 'Incoming tide'],
-    regulations:
-      'Slot limits common (14–20"). Bag limits 5–10 fish. Winter closures in some Gulf Coast areas for trophy fish protection.',
     conservationStatus: 'Least Concern',
     description:
       'The most popular inshore species in the Gulf of Mexico. Their distinctive "pop" sound when biting makes them exciting to catch. Excellent eating fish.',
@@ -788,8 +751,6 @@ export const SALTWATER_SPECIES_BASE: Species[] = [
     ],
     bestSeason: ['Summer', 'Fall', 'Winter offshore'],
     bestTimes: ['During strong current', 'Morning and evening on reef structures'],
-    regulations:
-      'Heavily managed. Gulf: season usually June–Dec, 24" minimum, 3-fish bag limit. Atlantic varies. Federal permits required offshore.',
     conservationStatus: 'Near Threatened',
     description:
       'One of the most prized reef fish in the southeastern US. Known for powerful, bottom-diving runs when hooked. Must reel fast before they reach structure.',
@@ -823,8 +784,6 @@ export const SALTWATER_SPECIES_BASE: Species[] = [
     preferredBait: ['Cut squid', 'Cigar minnows', 'Shrimp', 'Red snapper jigs', 'Vermilion jigs'],
     bestSeason: ['Summer', 'Fall'],
     bestTimes: ['Strong tide changes', 'Around structure edges', 'Early morning offshore'],
-    regulations:
-      'Federal season typically June–Aug (Gulf). 16" minimum, 2-fish bag limit. Strictly managed. Requires federal fishing permit offshore.',
     conservationStatus: 'Regulated',
     description:
       'The most regulated and highly sought-after offshore fish in the Gulf of Mexico. Famous for delicious, white meat and their short but fiercely managed season.',
@@ -867,8 +826,6 @@ const SALTWATER_EXTRAS: Species[] = [
       'Incoming tide at inlets',
       'Dawn at surf line',
     ],
-    regulations:
-      'Strictly managed — size limits 28–35" depending on state. 1-fish bag limits common. Check Atlantic coast state rules carefully.',
     conservationStatus: 'Regulated',
     description:
       'The most iconic striped fish on the East Coast. Incredible fighter that migrates thousands of miles along the Atlantic coast. The surf fishing target of legends.',
@@ -912,8 +869,6 @@ const SALTWATER_EXTRAS: Species[] = [
       'Around floating debris',
       'Trolling warm current edges',
     ],
-    regulations:
-      'Federal 20" fork length minimum. 10-fish bag limit per person. No closed season. Check NOAA regulations for specific areas.',
     conservationStatus: 'Least Concern',
     description:
       'The most spectacularly colored fish in the ocean. Lightning-fast, high-jumping, and one of the best-tasting offshore species. Grows incredibly fast — 5+ lbs per month.',
@@ -957,8 +912,6 @@ const SALTWATER_EXTRAS: Species[] = [
       'Birds/baitfish boils',
       'First and last light',
     ],
-    regulations:
-      'Federal HMS permit required. No minimum size. 3-fish bag limit per person in the Atlantic. Pacific regulations vary significantly.',
     conservationStatus: 'Near Threatened',
     description:
       'One of the most powerful, fastest fish in the ocean — capable of 47+ mph bursts. Hauling in a big yellowfin is one of the most physically demanding fights in fishing.',
@@ -1002,8 +955,6 @@ const SALTWATER_EXTRAS: Species[] = [
       'Around offshore platforms',
       'Morning around buoys',
     ],
-    regulations:
-      'Minimum size 33" in most states. Bag limits of 2–3 fish per day. Check Gulf and Atlantic regulations separately.',
     conservationStatus: 'Least Concern',
     description:
       'Considered pound-for-pound one of the hardest fighting inshore/nearshore fish. Cobia are known for following rays and turtles — and can be sight-cast to on the surface.',
@@ -1042,8 +993,6 @@ const SALTWATER_EXTRAS: Species[] = [
       'Around reef edges',
       'High sun for sight-casting',
     ],
-    regulations:
-      'Slot limit 11–22" in Florida. 2-fish bag limit. Many fly anglers practice 100% catch-and-release. Highly protected species.',
     conservationStatus: 'Regulated',
     description:
       'The most difficult and revered fish in fly fishing. Landing a permit on fly is considered the ultimate flats achievement. They are notoriously selective and spooky.',
@@ -1087,8 +1036,6 @@ const SALTWATER_EXTRAS: Species[] = [
       'Around bait schools on surface',
       'Live bait near reefs and wrecks',
     ],
-    regulations:
-      'Minimum size 24". Bag limits 3 fish per day south of 29°N (FL), 2 fish elsewhere in Gulf. Atlantic rules differ — check NOAA current regulations.',
     conservationStatus: 'Least Concern',
     description:
       'The "Smoker King" — blazing-fast fish known for scorching runs that empty reels. Famous for Gulf fishing tournaments and revered for their white, flaky meat.',
@@ -1127,8 +1074,6 @@ const SALTWATER_EXTRAS: Species[] = [
       'Morning on dock pilings',
       'Incoming tide over oyster beds',
     ],
-    regulations:
-      'Minimum size 12–14". Bag limits 10–15 fish per day. Popular spring and winter species on the Gulf and South Atlantic coasts.',
     conservationStatus: 'Least Concern',
     description:
       'The "Convict Fish" — famous for their prison-stripe pattern and extremely hard mouths. Known as the most frustrating fish to hook, requiring a fast, precise strike.',

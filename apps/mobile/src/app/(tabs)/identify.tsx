@@ -25,17 +25,19 @@ import { useSettings } from '@/utils/useSettings';
 import { useAuth } from '@/utils/auth/useAuth';
 import { authFetch } from '@/utils/auth/getSession';
 import UpgradeSheet from '@/components/UpgradeSheet';
+import SpeciesCorrection from '@/components/SpeciesCorrection';
 import { useInAppReview } from '@/utils/useInAppReview';
+import CoralBackground from '@/components/CoralBackground';
+import { useTheme } from '@/utils/useTheme';
 
-const UNDERWATER_BG = `${process.env.EXPO_PUBLIC_APP_URL}/anything-uploads/67fc405a-0bd4-4a2a-b166-9ea82c079619.jpg`;
+const UNDERWATER_BG = require('../../../assets/images/underwater-reef.jpg');
 const PRO_BADGE_URL =
   `${process.env.EXPO_PUBLIC_APP_URL}/anything-uploads/259f7140-6eba-462a-ac06-4668a8cd8a95.png`;
 const tealLight = '#2DD4BF';
-const _cardBg = 'rgba(8, 20, 45, 0.68)';
-const cardBorder = 'rgba(45, 212, 191, 0.28)';
 
 export default function IdentifyScreen() {
   const insets = useSafeAreaInsets();
+  const { isDark, colors } = useTheme();
   const { auth, signIn } = useAuth();
   const [location, setLocation] = useState<any>(null);
   const [upload, { loading: _uploading }] = useUpload();
@@ -46,10 +48,13 @@ export default function IdentifyScreen() {
   const [uploadedUrl, setUploadedUrl] = useState<string | null>(null);
   // Track whether this catch was actually saved to the log
   const [catchSaved, setCatchSaved] = useState(false);
+  // Resolves to the saved catch id, so a correction can update the same record.
+  const savedCatchId = useRef<Promise<number | null>>(Promise.resolve(null));
   const { isSubscribed } = useInAppPurchase();
   const { getSetting } = useSettings();
   const [showUpgrade, setShowUpgrade] = useState(false);
   const { maybeRequestReview } = useInAppReview();
+  const cardStyle = [styles.card, { backgroundColor: colors.card, borderColor: colors.cardBorder }];
 
   // ── Nearby Species state ──────────────────────────────────────────────────
   const [nearbySpecies, setNearbySpecies] = useState<any[]>([]);
@@ -165,6 +170,8 @@ export default function IdentifyScreen() {
 
   // Helper that calls /api/catches and returns true on success
   const saveCatch = async (data: any, imageUrl: string): Promise<boolean> => {
+    let resolveId: (id: number | null) => void = () => {};
+    savedCatchId.current = new Promise((resolve) => (resolveId = resolve));
     // Require sign-in before saving
     if (!auth?.user?.id) {
       Alert.alert(
@@ -175,6 +182,7 @@ export default function IdentifyScreen() {
           { text: 'Sign In', onPress: () => signIn() },
         ]
       );
+      resolveId(null);
       return false;
     }
     try {
@@ -192,9 +200,12 @@ export default function IdentifyScreen() {
           image_url: imageUrl,
         }),
       });
+      const saved = response.ok ? await response.json().catch(() => null) : null;
+      resolveId(saved?.id ?? null);
       return response.ok;
     } catch (err) {
       console.error('Failed to save catch:', err);
+      resolveId(null);
       return false;
     }
   };
@@ -205,6 +216,7 @@ export default function IdentifyScreen() {
     setResult(null);
     setCatchSaved(false);
     setUploadedUrl(null);
+    savedCatchId.current = Promise.resolve(null);
     try {
       const uploadResult = await upload({ reactNativeAsset: asset });
       if ('error' in uploadResult) throw new Error(uploadResult.error);
@@ -285,6 +297,33 @@ export default function IdentifyScreen() {
     }
   };
 
+  const correctSpecies = async (species: string, scientificName: string) => {
+    const previous = result;
+    const corrected = {
+      ...result,
+      species,
+      scientific_name: scientificName,
+      confidence: undefined,
+      vision_matched: false,
+      uncertainty_note: '',
+    };
+    setResult(corrected);
+    const id = await savedCatchId.current;
+    if (!id) return; // not saved yet; saving later uses the corrected name
+    try {
+      const response = await authFetch(`${process.env.EXPO_PUBLIC_APP_URL}/api/catches`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, species }),
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    } catch (err) {
+      console.error('[identify] correctSpecies error:', err);
+      setResult((current: any) => (current === corrected ? previous : current));
+      Alert.alert('Correction not saved', 'Your catch log was not updated. Please try again.');
+    }
+  };
+
   const isSalt = result?.water_type === 'Saltwater';
 
   // ProGate card — shown instead of camera/upload buttons when not subscribed
@@ -338,7 +377,7 @@ export default function IdentifyScreen() {
         style={{
           fontSize: 14,
           fontWeight: '700',
-          color: 'rgba(255,255,255,0.75)',
+          color: colors.cardText,
           marginBottom: 10,
         }}
       >
@@ -347,7 +386,7 @@ export default function IdentifyScreen() {
       <Text
         style={{
           fontSize: 13,
-          color: 'rgba(255,255,255,0.5)',
+          color: colors.cardTextMuted,
           textAlign: 'center',
           lineHeight: 20,
           marginBottom: 20,
@@ -368,7 +407,7 @@ export default function IdentifyScreen() {
             style={{
               flex: 1,
               backgroundColor:
-                plan.label === 'Annual' ? 'rgba(245,158,11,0.15)' : 'rgba(255,255,255,0.06)',
+                plan.label === 'Annual' ? 'rgba(245,158,11,0.15)' : colors.inputBg,
               borderRadius: 10,
               padding: 10,
               borderWidth: 1,
@@ -381,12 +420,12 @@ export default function IdentifyScreen() {
               style={{
                 fontSize: 13,
                 fontWeight: '700',
-                color: plan.label === 'Annual' ? '#FCD34D' : '#fff',
+                color: plan.label === 'Annual' ? '#8A5B00' : colors.cardText,
               }}
             >
               {plan.label}
             </Text>
-            <Text style={{ fontSize: 10, color: 'rgba(255,255,255,0.4)', marginTop: 2 }}>
+            <Text style={{ fontSize: 10, color: colors.cardTextMuted, marginTop: 2 }}>
               {plan.sub}
             </Text>
           </View>
@@ -418,7 +457,7 @@ export default function IdentifyScreen() {
           style={{ width: 22, height: 22 }}
           contentFit="contain"
         />
-        <Text style={{ color: '#FCD34D', fontWeight: '900', fontSize: 15, letterSpacing: 0.3 }}>
+        <Text style={{ color: '#8A5B00', fontWeight: '900', fontSize: 15, letterSpacing: 0.3 }}>
           Choose Your Plan
         </Text>
       </TouchableOpacity>
@@ -426,15 +465,21 @@ export default function IdentifyScreen() {
   );
 
   return (
-    <View style={styles.bg}>
-      <Image
-        source={{ uri: UNDERWATER_BG }}
-        style={StyleSheet.absoluteFill}
-        contentFit="cover"
-        cachePolicy="memory-disk"
-        pointerEvents="none"
-      />
-      <View style={[StyleSheet.absoluteFill, styles.overlay]} pointerEvents="none" />
+    <View style={[styles.bg, { backgroundColor: colors.bg }]}>
+      {isDark ? (
+        <>
+          <Image
+            source={UNDERWATER_BG}
+            style={StyleSheet.absoluteFill}
+            contentFit="cover"
+            cachePolicy="memory-disk"
+            pointerEvents="none"
+          />
+          <View style={[StyleSheet.absoluteFill, styles.overlay]} pointerEvents="none" />
+        </>
+      ) : (
+        <CoralBackground />
+      )}
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
@@ -490,24 +535,24 @@ export default function IdentifyScreen() {
             </View>
           )}
           {/* Title */}
-          <Text style={styles.pageTitle}>AI Fish Identifier</Text>
-          <Text style={styles.pageSub}>Freshwater &amp; saltwater · US measurements</Text>
+          <Text style={[styles.pageTitle, { color: colors.text, textShadowColor: isDark ? 'rgba(0,0,0,0.5)' : 'rgba(255,255,255,0.8)' }]}>AI Fish Identifier</Text>
+          <Text style={[styles.pageSub, { color: colors.textSub }]}>Freshwater &amp; saltwater · US measurements</Text>
           {location && (
             <View
               style={{
                 flexDirection: 'row',
                 alignItems: 'center',
                 marginTop: 10,
-                backgroundColor: 'rgba(255,255,255,0.1)',
+                backgroundColor: isDark ? 'rgba(255,255,255,0.1)' : colors.card,
                 borderRadius: 999,
                 paddingHorizontal: 12,
                 paddingVertical: 5,
                 borderWidth: 1,
-                borderColor: cardBorder,
+                borderColor: colors.cardBorder,
               }}
             >
               <MapPin size={11} color="#34D399" />
-              <Text style={{ color: 'rgba(165,243,252,0.85)', fontSize: 11, marginLeft: 5 }}>
+              <Text style={{ color: colors.textSub, fontSize: 11, marginLeft: 5 }}>
                 {location.coords.latitude.toFixed(4)}, {location.coords.longitude.toFixed(4)}
               </Text>
             </View>
@@ -518,7 +563,7 @@ export default function IdentifyScreen() {
         <View style={{ marginHorizontal: 16, marginTop: 4 }}>
           <View
             style={[
-              styles.card,
+              cardStyle,
               { alignItems: 'center', padding: 24 },
               !isSubscribed
                 ? {
@@ -583,11 +628,11 @@ export default function IdentifyScreen() {
                         alignItems: 'center',
                         justifyContent: 'center',
                         borderWidth: 2,
-                        borderColor: cardBorder,
+                        borderColor: colors.cardBorder,
                         marginBottom: 16,
                       }}
                     >
-                      <Fish size={38} color={tealLight} />
+                      <Fish size={38} color={isDark ? tealLight : colors.teal} />
                     </View>
                     <Text
                       style={{ fontSize: 18, fontWeight: '800', color: '#FFF', marginBottom: 8 }}
@@ -597,7 +642,7 @@ export default function IdentifyScreen() {
                     <Text
                       style={{
                         fontSize: 13,
-                        color: 'rgba(255,255,255,0.55)',
+                        color: colors.cardTextMuted,
                         textAlign: 'center',
                         lineHeight: 20,
                         marginBottom: 8,
@@ -617,7 +662,7 @@ export default function IdentifyScreen() {
                   />
                 )}
                 {identifying && (
-                  <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: 13, marginBottom: 16 }}>
+                  <Text style={{ color: colors.cardTextMuted, fontSize: 13, marginBottom: 16 }}>
                     Analyzing with AI...
                   </Text>
                 )}
@@ -627,14 +672,14 @@ export default function IdentifyScreen() {
                     disabled={identifying}
                     style={{
                       flex: 1,
-                      backgroundColor: 'rgba(13,148,136,0.5)',
+                      backgroundColor: isDark ? 'rgba(13,148,136,0.5)' : '#0F766E',
                       paddingVertical: 14,
                       borderRadius: 999,
                       flexDirection: 'row',
                       alignItems: 'center',
                       justifyContent: 'center',
                       borderWidth: 1,
-                      borderColor: cardBorder,
+                      borderColor: colors.cardBorder,
                       opacity: identifying ? 0.5 : 1,
                     }}
                   >
@@ -648,20 +693,20 @@ export default function IdentifyScreen() {
                     disabled={identifying}
                     style={{
                       flex: 1,
-                      backgroundColor: 'rgba(255,255,255,0.12)',
+                      backgroundColor: colors.inputBg,
                       paddingVertical: 14,
                       borderRadius: 999,
                       flexDirection: 'row',
                       alignItems: 'center',
                       justifyContent: 'center',
                       borderWidth: 1,
-                      borderColor: cardBorder,
+                      borderColor: colors.cardBorder,
                       opacity: identifying ? 0.5 : 1,
                     }}
                   >
                     <Upload size={18} color={tealLight} />
                     <Text
-                      style={{ color: tealLight, fontWeight: '700', marginLeft: 8, fontSize: 15 }}
+                      style={{ color: isDark ? tealLight : colors.teal, fontWeight: '700', marginLeft: 8, fontSize: 15 }}
                     >
                       Upload
                     </Text>
@@ -675,8 +720,8 @@ export default function IdentifyScreen() {
         {/* Result — only shown when subscribed */}
         {isSubscribed && result && (
           <View style={{ marginHorizontal: 16, marginTop: 20 }}>
-            <Text style={styles.sectionLabel}>Identification Result</Text>
-            <View style={styles.card}>
+            <Text style={[styles.sectionLabel, { color: colors.teal }]}>Identification Result</Text>
+            <View style={cardStyle}>
               {/* Species header */}
               <View
                 style={{
@@ -690,7 +735,7 @@ export default function IdentifyScreen() {
                   <Text
                     style={{
                       fontSize: 11,
-                      color: tealLight,
+                      color: isDark ? tealLight : colors.teal,
                       fontWeight: '700',
                       textTransform: 'uppercase',
                       letterSpacing: 0.5,
@@ -699,7 +744,7 @@ export default function IdentifyScreen() {
                   >
                     Species Identified
                   </Text>
-                  <Text style={{ fontSize: 26, fontWeight: '800', color: '#FFF' }}>
+                  <Text style={{ fontSize: 26, fontWeight: '800', color: colors.cardText }}>
                     {result.species}
                   </Text>
                   {result.scientific_name ? (
@@ -804,14 +849,14 @@ export default function IdentifyScreen() {
                   paddingHorizontal: 10,
                   paddingVertical: 6,
                   borderWidth: 1,
-                  borderColor: result.vision_matched ? 'rgba(66,133,244,0.35)' : cardBorder,
+                  borderColor: result.vision_matched ? 'rgba(66,133,244,0.35)' : colors.cardBorder,
                   alignSelf: 'flex-start',
                 }}
               >
                 <Text
                   style={{
                     fontSize: 11,
-                    color: result.vision_matched ? '#93C5FD' : 'rgba(255,255,255,0.5)',
+                    color: result.vision_matched ? (isDark ? '#93C5FD' : '#075985') : colors.cardTextMuted,
                     fontWeight: '600',
                   }}
                 >
@@ -839,18 +884,18 @@ export default function IdentifyScreen() {
                     key={tile.label}
                     style={{
                       flex: 1,
-                      backgroundColor: 'rgba(255,255,255,0.07)',
+                      backgroundColor: colors.inputBg,
                       borderRadius: 12,
                       padding: 14,
                       borderWidth: 1,
-                      borderColor: cardBorder,
+                      borderColor: colors.cardBorder,
                     }}
                   >
                     {tile.icon}
                     <Text
                       style={{
                         fontSize: 9,
-                        color: tealLight,
+                        color: isDark ? tealLight : colors.teal,
                         fontWeight: '700',
                         marginTop: 8,
                         textTransform: 'uppercase',
@@ -858,7 +903,7 @@ export default function IdentifyScreen() {
                     >
                       {tile.label}
                     </Text>
-                    <Text style={{ fontSize: 22, fontWeight: '800', color: '#FFF', marginTop: 2 }}>
+                    <Text style={{ fontSize: 22, fontWeight: '800', color: colors.cardText, marginTop: 2 }}>
                       {tile.value}
                     </Text>
                   </View>
@@ -870,7 +915,7 @@ export default function IdentifyScreen() {
                 <View
                   style={{
                     borderTopWidth: 1,
-                    borderColor: cardBorder,
+                    borderColor: colors.cardBorder,
                     paddingTop: 14,
                     marginBottom: 14,
                   }}
@@ -878,7 +923,7 @@ export default function IdentifyScreen() {
                   <Text
                     style={{
                       fontSize: 10,
-                      color: tealLight,
+                      color: isDark ? tealLight : colors.teal,
                       fontWeight: '700',
                       textTransform: 'uppercase',
                       letterSpacing: 0.5,
@@ -893,7 +938,7 @@ export default function IdentifyScreen() {
                       style={{ flexDirection: 'row', alignItems: 'flex-start', marginBottom: 4 }}
                     >
                       <Text
-                        style={{ color: tealLight, fontSize: 13, marginRight: 6, lineHeight: 20 }}
+                        style={{ color: isDark ? tealLight : colors.teal, fontSize: 13, marginRight: 6, lineHeight: 20 }}
                       >
                         •
                       </Text>
@@ -901,7 +946,7 @@ export default function IdentifyScreen() {
                         style={{
                           flex: 1,
                           fontSize: 13,
-                          color: 'rgba(255,255,255,0.75)',
+                          color: colors.cardText,
                           lineHeight: 20,
                         }}
                       >
@@ -913,11 +958,18 @@ export default function IdentifyScreen() {
               ) : null}
 
               {/* Description */}
-              <View style={{ borderTopWidth: 1, borderColor: cardBorder, paddingTop: 14 }}>
-                <Text style={{ fontSize: 14, color: 'rgba(255,255,255,0.75)', lineHeight: 22 }}>
+              <View style={{ borderTopWidth: 1, borderColor: colors.cardBorder, paddingTop: 14 }}>
+                <Text style={{ fontSize: 14, color: colors.cardTextMuted, lineHeight: 22 }}>
                   {result.description}
                 </Text>
               </View>
+              <SpeciesCorrection
+                key={uploadedUrl}
+                species={result.species}
+                alternatives={result.alternatives}
+                uncertaintyNote={result.uncertainty_note}
+                onCorrect={correctSpecies}
+              />
               {/* Dynamic save-status banner */}
               {catchSaved ? (
                 <View
@@ -962,7 +1014,7 @@ export default function IdentifyScreen() {
                       }
                     }}
                     style={{
-                      backgroundColor: 'rgba(13,148,136,0.5)',
+                      backgroundColor: isDark ? 'rgba(13,148,136,0.5)' : '#0F766E',
                       borderRadius: 8,
                       paddingHorizontal: 10,
                       paddingVertical: 6,
@@ -987,7 +1039,7 @@ export default function IdentifyScreen() {
             }}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Text style={styles.sectionLabel}>
+              <Text style={[styles.sectionLabel, { color: colors.teal }]}>
                 {nearbyWaterType ? `Nearby ${nearbyWaterType} Species` : 'Nearby Species'}
               </Text>
             </View>
@@ -1002,13 +1054,13 @@ export default function IdentifyScreen() {
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
               >
                 <RefreshCw size={12} color={tealLight} />
-                <Text style={{ color: tealLight, fontSize: 11, fontWeight: '700' }}>Retry</Text>
+                <Text style={{ color: isDark ? tealLight : colors.teal, fontSize: 11, fontWeight: '700' }}>Retry</Text>
               </TouchableOpacity>
             )}
           </View>
 
           {nearbyLoading ? (
-            <View style={[styles.card, { alignItems: 'center', paddingVertical: 28 }]}>
+            <View style={[cardStyle, { alignItems: 'center', paddingVertical: 28 }]}>
               <ActivityIndicator color={tealLight} size="large" />
               <Text
                 style={{
@@ -1022,11 +1074,11 @@ export default function IdentifyScreen() {
               </Text>
             </View>
           ) : nearbyError ? (
-            <View style={[styles.card, { alignItems: 'center', paddingVertical: 22 }]}>
+            <View style={[cardStyle, { alignItems: 'center', paddingVertical: 22 }]}>
               <Fish size={32} color="rgba(45,212,191,0.4)" />
               <Text
                 style={{
-                  color: 'rgba(255,255,255,0.5)',
+                  color: colors.cardTextMuted,
                   fontSize: 13,
                   marginTop: 10,
                   textAlign: 'center',
@@ -1036,18 +1088,18 @@ export default function IdentifyScreen() {
               </Text>
             </View>
           ) : !location ? (
-            <View style={[styles.card, { flexDirection: 'row', alignItems: 'center', gap: 12 }]}>
+            <View style={[cardStyle, { flexDirection: 'row', alignItems: 'center', gap: 12 }]}>
               <MapPin size={20} color="rgba(45,212,191,0.5)" />
               <Text
-                style={{ color: 'rgba(255,255,255,0.45)', fontSize: 13, flex: 1, lineHeight: 18 }}
+                style={{ color: colors.cardTextMuted, fontSize: 13, flex: 1, lineHeight: 18 }}
               >
                 Enable location access to see fish species commonly caught in your area.
               </Text>
             </View>
           ) : nearbySpecies.length === 0 ? (
-            <View style={[styles.card, { alignItems: 'center', paddingVertical: 22 }]}>
+            <View style={[cardStyle, { alignItems: 'center', paddingVertical: 22 }]}>
               <Fish size={32} color="rgba(45,212,191,0.4)" />
-              <Text style={{ color: 'rgba(255,255,255,0.45)', fontSize: 13, marginTop: 10 }}>
+              <Text style={{ color: colors.cardTextMuted, fontSize: 13, marginTop: 10 }}>
                 No species data for this location.
               </Text>
             </View>
@@ -1097,7 +1149,7 @@ export default function IdentifyScreen() {
                         paddingVertical: 2,
                       }}
                     >
-                      <Text style={{ fontSize: 8, fontWeight: '700', color: '#FFF' }}>
+                      <Text style={{ fontSize: 8, fontWeight: '700', color: colors.cardText }}>
                         {species.waterType === 'Saltwater' ? 'SALT' : 'FRESH'}
                       </Text>
                     </View>
@@ -1109,7 +1161,7 @@ export default function IdentifyScreen() {
                   </View>
                   <View style={{ padding: 8 }}>
                     <Text
-                      style={{ fontSize: 12, fontWeight: '800', color: '#FFF', lineHeight: 16 }}
+                      style={{ fontSize: 12, fontWeight: '800', color: colors.cardText, lineHeight: 16 }}
                       numberOfLines={1}
                     >
                       {species.name}
@@ -1131,7 +1183,7 @@ export default function IdentifyScreen() {
                       >
                         <Weight size={9} color={tealLight} />
                         <Text
-                          style={{ fontSize: 9, color: 'rgba(255,255,255,0.5)', fontWeight: '600' }}
+                          style={{ fontSize: 9, color: colors.cardTextMuted, fontWeight: '600' }}
                         >
                           avg {species.averageSize.weight}
                         </Text>

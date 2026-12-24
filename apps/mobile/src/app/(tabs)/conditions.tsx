@@ -27,18 +27,20 @@ import {
 } from 'lucide-react-native';
 import { useInAppPurchase } from '@/utils/iap';
 import LogoBadge from '@/components/LogoBadge';
-import AnimatedCoral from '@/components/AnimatedCoral';
 import UpgradeSheet from '@/components/UpgradeSheet';
+import CoralBackground, { AnimatedFishOverlay } from '@/components/CoralBackground';
+import { useTheme } from '@/utils/useTheme';
 
-const UNDERWATER_BG = `${process.env.EXPO_PUBLIC_APP_URL}/anything-uploads/67fc405a-0bd4-4a2a-b166-9ea82c079619.jpg`;
+const UNDERWATER_BG = require('../../../assets/images/underwater-reef.jpg');
 const PRO_BADGE_URL =
   `${process.env.EXPO_PUBLIC_APP_URL}/anything-uploads/259f7140-6eba-462a-ac06-4668a8cd8a95.png`;
 const tealLight = '#2DD4BF';
-const cardBg = 'rgba(8, 20, 45, 0.68)';
-const cardBorder = 'rgba(45, 212, 191, 0.28)';
 
 function ScoreBadge({ score, label }: { score: number; label: string }) {
-  const color = score >= 80 ? '#34D399' : score >= 60 ? '#FCD34D' : '#F87171';
+  const { isDark } = useTheme();
+  const color = isDark
+    ? score >= 80 ? '#34D399' : score >= 60 ? '#FCD34D' : '#F87171'
+    : score >= 80 ? '#16744B' : score >= 60 ? '#8A5B00' : '#B42318';
   return (
     <View
       style={{
@@ -70,22 +72,23 @@ function StatTile({
   value: string;
   sub?: string;
 }) {
+  const { isDark, colors } = useTheme();
   return (
     <View
       style={{
         flex: 1,
-        backgroundColor: cardBg,
+        backgroundColor: colors.card,
         borderRadius: 14,
         padding: 14,
         borderWidth: 1,
-        borderColor: cardBorder,
+        borderColor: colors.cardBorder,
       }}
     >
       {icon}
       <Text
         style={{
           fontSize: 9,
-          color: tealLight,
+          color: isDark ? tealLight : colors.teal,
           fontWeight: '700',
           marginTop: 8,
           textTransform: 'uppercase',
@@ -94,9 +97,9 @@ function StatTile({
       >
         {label}
       </Text>
-      <Text style={{ fontSize: 18, fontWeight: '800', color: '#FFF', marginTop: 2 }}>{value}</Text>
+      <Text style={{ fontSize: 18, fontWeight: '800', color: colors.cardText, marginTop: 2 }}>{value}</Text>
       {sub ? (
-        <Text style={{ fontSize: 10, color: 'rgba(255,255,255,0.45)', marginTop: 2 }}>{sub}</Text>
+        <Text style={{ fontSize: 10, color: colors.cardTextMuted, marginTop: 2 }}>{sub}</Text>
       ) : null}
     </View>
   );
@@ -112,6 +115,7 @@ function formatTime(unix: number) {
 
 export default function ConditionsScreen() {
   const insets = useSafeAreaInsets();
+  const { isDark, colors } = useTheme();
   const [weather, setWeather] = useState<any>(null);
   const [moon, setMoon] = useState<any>(null);
   const [tides, setTides] = useState<any>(null);
@@ -208,11 +212,11 @@ export default function ConditionsScreen() {
   const ProSectionGate = ({ title }: { title: string }) => (
     <View
       style={{
-        backgroundColor: 'rgba(8,20,45,0.68)',
+        backgroundColor: colors.card,
         borderRadius: 14,
         padding: 20,
         borderWidth: 1,
-        borderColor: 'rgba(245,158,11,0.45)',
+        borderColor: isDark ? 'rgba(245,158,11,0.45)' : colors.cardBorder,
         alignItems: 'center',
         shadowColor: '#F59E0B',
         shadowOffset: { width: 0, height: 0 },
@@ -247,7 +251,7 @@ export default function ConditionsScreen() {
       </View>
       <Text
         style={{
-          color: '#FFF',
+          color: colors.cardText,
           fontSize: 15,
           fontWeight: '800',
           marginBottom: 6,
@@ -258,7 +262,7 @@ export default function ConditionsScreen() {
       </Text>
       <Text
         style={{
-          color: 'rgba(255,255,255,0.45)',
+          color: colors.cardTextMuted,
           fontSize: 12,
           textAlign: 'center',
           marginBottom: 16,
@@ -278,7 +282,7 @@ export default function ConditionsScreen() {
             style={{
               flex: 1,
               backgroundColor:
-                plan.label === 'Annual' ? 'rgba(245,158,11,0.12)' : 'rgba(255,255,255,0.05)',
+                plan.label === 'Annual' ? 'rgba(245,158,11,0.12)' : colors.inputBg,
               borderRadius: 8,
               padding: 8,
               borderWidth: 1,
@@ -291,12 +295,12 @@ export default function ConditionsScreen() {
               style={{
                 fontSize: 12,
                 fontWeight: '700',
-                color: plan.label === 'Annual' ? '#FCD34D' : '#fff',
+                color: plan.label === 'Annual' ? '#8A5B00' : colors.cardText,
               }}
             >
               {plan.label}
             </Text>
-            <Text style={{ fontSize: 10, color: 'rgba(255,255,255,0.35)', marginTop: 1 }}>
+            <Text style={{ fontSize: 10, color: colors.cardTextMuted, marginTop: 1 }}>
               {plan.sub}
             </Text>
           </View>
@@ -333,18 +337,28 @@ export default function ConditionsScreen() {
 
   const scoreColor =
     weather?.fishingScore >= 80 ? '#34D399' : weather?.fishingScore >= 60 ? '#FCD34D' : '#F87171';
+  const cardStyle = [
+    styles.card,
+    { backgroundColor: colors.card, borderColor: colors.cardBorder },
+  ];
 
   return (
-    <View style={styles.bg}>
-      <Image
-        source={{ uri: UNDERWATER_BG }}
-        style={StyleSheet.absoluteFill}
-        contentFit="cover"
-        cachePolicy="memory-disk"
-        pointerEvents="none"
-      />
-      <View style={[StyleSheet.absoluteFill, styles.overlay]} pointerEvents="none" />
-      <AnimatedCoral />
+    <View style={[styles.bg, { backgroundColor: colors.bg }]}>
+      {isDark ? (
+        <>
+          <Image
+            source={UNDERWATER_BG}
+            style={StyleSheet.absoluteFill}
+            contentFit="cover"
+            cachePolicy="memory-disk"
+            pointerEvents="none"
+          />
+          <View style={[StyleSheet.absoluteFill, styles.overlay]} pointerEvents="none" />
+          <AnimatedFishOverlay palette="dark" />
+        </>
+      ) : (
+        <CoralBackground />
+      )}
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
@@ -363,26 +377,26 @@ export default function ConditionsScreen() {
             <TouchableOpacity
               onPress={() => load(true)}
               style={{
-                backgroundColor: 'rgba(255,255,255,0.15)',
+                backgroundColor: isDark ? 'rgba(255,255,255,0.15)' : colors.card,
                 borderRadius: 999,
                 padding: 10,
                 borderWidth: 1,
-                borderColor: cardBorder,
+                borderColor: colors.cardBorder,
               }}
             >
-              <RefreshCw size={16} color="#FFFFFF" />
+              <RefreshCw size={16} color={colors.teal} />
             </TouchableOpacity>
           </View>
-          <Text style={styles.pageTitle}>Fishing Conditions</Text>
-          <Text style={styles.pageSub}>{weather?.current?.city ?? 'Your location'}</Text>
+          <Text style={[styles.pageTitle, { color: colors.text, textShadowColor: isDark ? 'rgba(0,0,0,0.5)' : 'rgba(255,255,255,0.8)' }]}>Fishing Conditions</Text>
+          <Text style={[styles.pageSub, { color: colors.textSub }]}>{weather?.current?.city ?? 'Your location'}</Text>
           {weather && (
             <View style={{ marginTop: 14, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               <Text
                 style={{
-                  color: '#FFF',
+                  color: colors.cardText,
                   fontSize: 48,
                   fontWeight: '900',
-                  textShadowColor: 'rgba(0,0,0,0.4)',
+                  textShadowColor: isDark ? 'rgba(0,0,0,0.4)' : 'rgba(255,255,255,0.8)',
                   textShadowOffset: { width: 0, height: 1 },
                   textShadowRadius: 4,
                 }}
@@ -392,7 +406,7 @@ export default function ConditionsScreen() {
               <View>
                 <Text
                   style={{
-                    color: 'rgba(165,243,252,0.9)',
+                    color: colors.cardText,
                     fontSize: 14,
                     fontWeight: '600',
                     textTransform: 'capitalize',
@@ -400,7 +414,7 @@ export default function ConditionsScreen() {
                 >
                   {weather.current.description}
                 </Text>
-                <Text style={{ color: 'rgba(255,255,255,0.55)', fontSize: 12, marginTop: 2 }}>
+                <Text style={{ color: colors.cardTextMuted, fontSize: 12, marginTop: 2 }}>
                   Feels like {weather.current.feelsLike}°F
                 </Text>
                 <View style={{ marginTop: 8 }}>
@@ -416,8 +430,8 @@ export default function ConditionsScreen() {
 
         {loading ? (
           <View style={{ padding: 40, alignItems: 'center' }}>
-            <ActivityIndicator size="large" color={tealLight} />
-            <Text style={{ color: 'rgba(255,255,255,0.6)', marginTop: 12 }}>
+            <ActivityIndicator size="large" color={isDark ? tealLight : colors.teal} />
+            <Text style={{ color: colors.cardTextMuted, marginTop: 12 }}>
               Loading conditions...
             </Text>
           </View>
@@ -425,16 +439,16 @@ export default function ConditionsScreen() {
           <View
             style={{
               margin: 16,
-              backgroundColor: 'rgba(127,29,29,0.4)',
+              backgroundColor: isDark ? 'rgba(127,29,29,0.4)' : '#FFF1EF',
               borderRadius: 14,
               padding: 16,
               borderWidth: 1,
-              borderColor: 'rgba(248,113,113,0.3)',
+              borderColor: isDark ? 'rgba(248,113,113,0.3)' : '#E6B5AF',
             }}
           >
             <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
               <AlertCircle size={20} color="#F87171" style={{ marginTop: 1 }} />
-              <Text style={{ color: '#F87171', marginLeft: 10, fontSize: 14, flex: 1 }}>
+              <Text style={{ color: isDark ? '#F87171' : '#B42318', marginLeft: 10, fontSize: 14, flex: 1 }}>
                 {error}
               </Text>
             </View>
@@ -451,13 +465,13 @@ export default function ConditionsScreen() {
                   marginTop: 12,
                   paddingVertical: 10,
                   borderWidth: 1,
-                  borderColor: 'rgba(248,113,113,0.45)',
+                  borderColor: isDark ? 'rgba(248,113,113,0.45)' : '#DFA49C',
                   borderRadius: 10,
-                  backgroundColor: 'rgba(248,113,113,0.12)',
+                  backgroundColor: isDark ? 'rgba(248,113,113,0.12)' : '#FCE7E5',
                   alignItems: 'center',
                 }}
               >
-                <Text style={{ color: '#F87171', fontSize: 13, fontWeight: '700' }}>
+                <Text style={{ color: isDark ? '#F87171' : '#B42318', fontSize: 13, fontWeight: '700' }}>
                   ⚙️ Open Settings
                 </Text>
               </TouchableOpacity>
@@ -467,8 +481,8 @@ export default function ConditionsScreen() {
           <>
             {/* Score bar */}
             {weather && (
-              <View style={[styles.card, { marginHorizontal: 16, marginTop: 4 }]}>
-                <Text style={{ fontSize: 13, fontWeight: '700', color: '#FFF', marginBottom: 10 }}>
+              <View style={[cardStyle, { marginHorizontal: 16, marginTop: 4 }]}>
+                <Text style={{ fontSize: 13, fontWeight: '700', color: colors.cardText, marginBottom: 10 }}>
                   Overall Fishing Conditions
                 </Text>
                 <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
@@ -505,7 +519,7 @@ export default function ConditionsScreen() {
                         style={{
                           fontSize: 11,
                           fontWeight: '600',
-                          color: f.good ? '#34D399' : '#F87171',
+                          color: isDark ? (f.good ? '#34D399' : '#F87171') : (f.good ? '#16744B' : '#B42318'),
                         }}
                       >
                         {f.good ? '✓' : '✗'} {f.label}
@@ -516,7 +530,7 @@ export default function ConditionsScreen() {
                 <View
                   style={{
                     height: 10,
-                    backgroundColor: 'rgba(255,255,255,0.15)',
+                    backgroundColor: colors.inputBg,
                     borderRadius: 5,
                     overflow: 'hidden',
                   }}
@@ -530,7 +544,7 @@ export default function ConditionsScreen() {
                     }}
                   />
                 </View>
-                <Text style={{ fontSize: 11, color: 'rgba(255,255,255,0.5)', marginTop: 6 }}>
+                <Text style={{ fontSize: 11, color: colors.cardTextMuted, marginTop: 6 }}>
                   {weather.fishingScore}/100 — {weather.fishingRating}
                 </Text>
               </View>
@@ -539,22 +553,22 @@ export default function ConditionsScreen() {
             {/* Weather stats */}
             {weather && (
               <View style={{ marginHorizontal: 16, marginTop: 16 }}>
-                <Text style={styles.sectionLabel}>Current Weather</Text>
+                <Text style={[styles.sectionLabel, { color: colors.teal }]}>Current Weather</Text>
                 <View style={{ flexDirection: 'row', gap: 10, marginBottom: 10 }}>
                   <StatTile
-                    icon={<Wind size={16} color={tealLight} />}
+                    icon={<Wind size={16} color={isDark ? tealLight : colors.teal} />}
                     label="Wind"
                     value={`${weather.current.windSpeed} mph`}
                     sub={getWindDir(weather.current.windDeg)}
                   />
                   <StatTile
-                    icon={<Droplets size={16} color={tealLight} />}
+                    icon={<Droplets size={16} color={isDark ? tealLight : colors.teal} />}
                     label="Humidity"
                     value={`${weather.current.humidity}%`}
                     sub={`${weather.current.cloudCover}% clouds`}
                   />
                   <StatTile
-                    icon={<Gauge size={16} color={tealLight} />}
+                    icon={<Gauge size={16} color={isDark ? tealLight : colors.teal} />}
                     label="Pressure"
                     value={`${weather.current.pressure}`}
                     sub="hPa"
@@ -562,7 +576,7 @@ export default function ConditionsScreen() {
                 </View>
                 <View style={{ flexDirection: 'row', gap: 10 }}>
                   <StatTile
-                    icon={<Eye size={16} color={tealLight} />}
+                    icon={<Eye size={16} color={isDark ? tealLight : colors.teal} />}
                     label="Visibility"
                     value={`${weather.current.visibility} mi`}
                   />
@@ -585,7 +599,7 @@ export default function ConditionsScreen() {
               <View style={{ marginHorizontal: 16, marginTop: 22 }}>
                 {/* Section header with Reel-Smart Pro pill */}
                 <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}>
-                  <Text style={[styles.sectionLabel, { marginBottom: 0, flex: 1 }]}>
+                  <Text style={[styles.sectionLabel, { color: colors.teal, marginBottom: 0, flex: 1 }]}>
                     7-Day Forecast
                   </Text>
                   {isSubscribed && (
@@ -628,7 +642,7 @@ export default function ConditionsScreen() {
                 {isSubscribed ? (
                   <View
                     style={[
-                      styles.card,
+                      cardStyle,
                       {
                         padding: 0,
                         overflow: 'hidden',
@@ -650,7 +664,7 @@ export default function ConditionsScreen() {
                           paddingHorizontal: 16,
                           paddingVertical: 12,
                           borderBottomWidth: i < weather.daily.length - 1 ? 1 : 0,
-                          borderColor: cardBorder,
+                          borderColor: colors.cardBorder,
                         }}
                       >
                         <Text
@@ -658,7 +672,7 @@ export default function ConditionsScreen() {
                             flex: 1.4,
                             fontSize: 13,
                             fontWeight: '600',
-                            color: i === 0 ? tealLight : 'rgba(255,255,255,0.85)',
+                            color: i === 0 ? colors.teal : colors.cardText,
                           }}
                         >
                           {i === 0 ? 'Today' : day.date}
@@ -667,7 +681,7 @@ export default function ConditionsScreen() {
                           style={{
                             flex: 1,
                             fontSize: 12,
-                            color: 'rgba(255,255,255,0.45)',
+                            color: colors.cardTextMuted,
                             textTransform: 'capitalize',
                           }}
                           numberOfLines={1}
@@ -675,10 +689,10 @@ export default function ConditionsScreen() {
                           {day.description}
                         </Text>
                         <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}>
-                          <Text style={{ fontSize: 13, fontWeight: '700', color: '#FFF' }}>
+                          <Text style={{ fontSize: 13, fontWeight: '700', color: colors.cardText }}>
                             {day.high}°
                           </Text>
-                          <Text style={{ fontSize: 12, color: 'rgba(255,255,255,0.45)' }}>
+                          <Text style={{ fontSize: 12, color: colors.cardTextMuted }}>
                             {day.low}°
                           </Text>
                           {day.pop > 20 && (
@@ -698,7 +712,7 @@ export default function ConditionsScreen() {
             <View style={{ marginHorizontal: 16, marginTop: 22 }}>
               {/* Section header with Reel-Smart Pro pill */}
               <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}>
-                <Text style={[styles.sectionLabel, { marginBottom: 0, flex: 1 }]}>
+                <Text style={[styles.sectionLabel, { color: colors.teal, marginBottom: 0, flex: 1 }]}>
                   Tides — {tides?.station ?? 'Nearest Station'}
                 </Text>
                 {isSubscribed && (
@@ -742,7 +756,7 @@ export default function ConditionsScreen() {
                 <>
                   <View
                     style={[
-                      styles.card,
+                      cardStyle,
                       {
                         marginBottom: 10,
                         borderColor: 'rgba(245,158,11,0.4)',
@@ -755,21 +769,21 @@ export default function ConditionsScreen() {
                     ]}
                   >
                     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                      <Waves size={18} color={tealLight} />
+                      <Waves size={18} color={isDark ? tealLight : colors.teal} />
                       <Text
-                        style={{ fontSize: 14, fontWeight: '700', color: tealLight, marginLeft: 8 }}
+                        style={{ fontSize: 14, fontWeight: '700', color: isDark ? tealLight : colors.teal, marginLeft: 8 }}
                       >
                         Current: {tides?.currentStatus ?? 'Loading...'}
                       </Text>
                     </View>
                     {tides?.nextTide && (
-                      <Text style={{ fontSize: 13, color: 'rgba(255,255,255,0.65)', marginTop: 6 }}>
+                      <Text style={{ fontSize: 13, color: colors.cardTextMuted, marginTop: 6 }}>
                         Next {tides.nextTide.type} Tide: {tides.nextTide.time} ·{' '}
                         {tides.nextTide.height} ft
                       </Text>
                     )}
                     {tides?.error && (
-                      <Text style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)', marginTop: 4 }}>
+                      <Text style={{ fontSize: 12, color: colors.cardTextMuted, marginTop: 4 }}>
                         {tides.error}
                       </Text>
                     )}
@@ -777,7 +791,7 @@ export default function ConditionsScreen() {
                   {tides?.tides?.length > 0 && (
                     <View
                       style={[
-                        styles.card,
+                        cardStyle,
                         {
                           padding: 0,
                           overflow: 'hidden',
@@ -799,7 +813,7 @@ export default function ConditionsScreen() {
                             paddingHorizontal: 16,
                             paddingVertical: 13,
                             borderBottomWidth: i < tides.tides.length - 1 ? 1 : 0,
-                            borderColor: cardBorder,
+                            borderColor: colors.cardBorder,
                           }}
                         >
                           <View
@@ -807,7 +821,7 @@ export default function ConditionsScreen() {
                               width: 8,
                               height: 8,
                               borderRadius: 4,
-                              backgroundColor: t.type === 'High' ? '#38BDF8' : '#34D399',
+                              backgroundColor: t.type === 'High' ? (isDark ? '#38BDF8' : '#075985') : (isDark ? '#34D399' : '#16744B'),
                               marginRight: 14,
                             }}
                           />
@@ -816,7 +830,7 @@ export default function ConditionsScreen() {
                               flex: 1,
                               fontSize: 14,
                               fontWeight: '700',
-                              color: t.type === 'High' ? '#38BDF8' : '#34D399',
+                              color: t.type === 'High' ? (isDark ? '#38BDF8' : '#075985') : (isDark ? '#34D399' : '#16744B'),
                             }}
                           >
                             {t.type} Tide
@@ -825,13 +839,13 @@ export default function ConditionsScreen() {
                             style={{
                               fontSize: 14,
                               fontWeight: '600',
-                              color: '#FFF',
+                              color: colors.cardText,
                               marginRight: 12,
                             }}
                           >
                             {t.time}
                           </Text>
-                          <Text style={{ fontSize: 13, color: 'rgba(255,255,255,0.5)' }}>
+                          <Text style={{ fontSize: 13, color: colors.cardTextMuted }}>
                             {t.height} ft
                           </Text>
                         </View>
@@ -839,10 +853,10 @@ export default function ConditionsScreen() {
                     </View>
                   )}
                   {tides?.tides?.length === 0 && (
-                    <View style={styles.card}>
+                    <View style={cardStyle}>
                       <Text
                         style={{
-                          color: 'rgba(255,255,255,0.5)',
+                          color: colors.cardTextMuted,
                           fontSize: 13,
                           textAlign: 'center',
                         }}
@@ -862,7 +876,7 @@ export default function ConditionsScreen() {
               <View style={{ marginHorizontal: 16, marginTop: 22 }}>
                 {/* Section header with Reel-Smart Pro pill */}
                 <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}>
-                  <Text style={[styles.sectionLabel, { marginBottom: 0, flex: 1 }]}>
+                  <Text style={[styles.sectionLabel, { color: colors.teal, marginBottom: 0, flex: 1 }]}>
                     Moon Phase &amp; Solunar
                   </Text>
                   {isSubscribed && (
@@ -906,7 +920,7 @@ export default function ConditionsScreen() {
                   <>
                     <View
                       style={[
-                        styles.card,
+                        cardStyle,
                         {
                           borderColor: 'rgba(245,158,11,0.4)',
                           shadowColor: '#F59E0B',
@@ -922,11 +936,11 @@ export default function ConditionsScreen() {
                       >
                         <Text style={{ fontSize: 52 }}>{moon.emoji}</Text>
                         <View style={{ marginLeft: 16 }}>
-                          <Text style={{ color: '#FFF', fontSize: 20, fontWeight: '800' }}>
+                          <Text style={{ color: colors.cardText, fontSize: 20, fontWeight: '800' }}>
                             {moon.phase}
                           </Text>
                           <Text
-                            style={{ color: 'rgba(255,255,255,0.55)', fontSize: 13, marginTop: 2 }}
+                            style={{ color: colors.cardTextMuted, fontSize: 13, marginTop: 2 }}
                           >
                             {moon.illumination}% illuminated
                           </Text>
@@ -939,10 +953,10 @@ export default function ConditionsScreen() {
                               marginTop: 8,
                               alignSelf: 'flex-start',
                               borderWidth: 1,
-                              borderColor: cardBorder,
+                              borderColor: colors.cardBorder,
                             }}
                           >
-                            <Text style={{ color: tealLight, fontSize: 11, fontWeight: '600' }}>
+                            <Text style={{ color: isDark ? tealLight : colors.teal, fontSize: 11, fontWeight: '600' }}>
                               {moon.fishingImpact?.split('—')[0]?.trim()}
                             </Text>
                           </View>
@@ -950,7 +964,7 @@ export default function ConditionsScreen() {
                       </View>
                       <Text
                         style={{
-                          color: 'rgba(255,255,255,0.4)',
+                          color: colors.cardTextMuted,
                           fontSize: 12,
                           marginBottom: 14,
                           lineHeight: 18,
@@ -962,11 +976,11 @@ export default function ConditionsScreen() {
                         <View
                           style={{
                             flex: 1,
-                            backgroundColor: 'rgba(255,255,255,0.07)',
+                            backgroundColor: colors.inputBg,
                             borderRadius: 10,
                             padding: 12,
                             borderWidth: 1,
-                            borderColor: cardBorder,
+                            borderColor: colors.cardBorder,
                           }}
                         >
                           <View
@@ -988,7 +1002,7 @@ export default function ConditionsScreen() {
                           {moon.solunar?.major?.map((t: string, i: number) => (
                             <Text
                               key={i}
-                              style={{ color: '#FFF', fontSize: 16, fontWeight: '700' }}
+                              style={{ color: colors.cardText, fontSize: 16, fontWeight: '700' }}
                             >
                               {t}
                             </Text>
@@ -997,20 +1011,20 @@ export default function ConditionsScreen() {
                         <View
                           style={{
                             flex: 1,
-                            backgroundColor: 'rgba(255,255,255,0.07)',
+                            backgroundColor: colors.inputBg,
                             borderRadius: 10,
                             padding: 12,
                             borderWidth: 1,
-                            borderColor: cardBorder,
+                            borderColor: colors.cardBorder,
                           }}
                         >
                           <View
                             style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}
                           >
-                            <Moon size={12} color={tealLight} />
+                            <Moon size={12} color={isDark ? tealLight : colors.teal} />
                             <Text
                               style={{
-                                color: tealLight,
+                                color: isDark ? tealLight : colors.teal,
                                 fontSize: 10,
                                 fontWeight: '700',
                                 marginLeft: 5,
@@ -1021,7 +1035,7 @@ export default function ConditionsScreen() {
                             </Text>
                           </View>
                           {moon.solunar?.minor?.map((t: string, i: number) => (
-                            <Text key={i} style={{ color: 'rgba(255,255,255,0.65)', fontSize: 16 }}>
+                            <Text key={i} style={{ color: colors.cardTextMuted, fontSize: 16 }}>
                               {t}
                             </Text>
                           ))}
@@ -1030,7 +1044,7 @@ export default function ConditionsScreen() {
                     </View>
                     {moon.forecast?.length > 0 && (
                       <View
-                        style={[styles.card, { marginTop: 10, padding: 0, overflow: 'hidden' }]}
+                        style={[cardStyle, { marginTop: 10, padding: 0, overflow: 'hidden' }]}
                       >
                         {moon.forecast.map((d: any, i: number) => (
                           <View
@@ -1041,7 +1055,7 @@ export default function ConditionsScreen() {
                               paddingHorizontal: 16,
                               paddingVertical: 11,
                               borderBottomWidth: i < moon.forecast.length - 1 ? 1 : 0,
-                              borderColor: cardBorder,
+                              borderColor: colors.cardBorder,
                             }}
                           >
                             <Text style={{ fontSize: 20, marginRight: 12 }}>{d.emoji}</Text>
@@ -1050,16 +1064,16 @@ export default function ConditionsScreen() {
                                 style={{
                                   fontSize: 13,
                                   fontWeight: '600',
-                                  color: 'rgba(255,255,255,0.85)',
+                                  color: colors.cardText,
                                 }}
                               >
                                 {i === 0 ? 'Today' : d.date}
                               </Text>
-                              <Text style={{ fontSize: 11, color: 'rgba(255,255,255,0.45)' }}>
+                              <Text style={{ fontSize: 11, color: colors.cardTextMuted }}>
                                 {d.phase}
                               </Text>
                             </View>
-                            <Text style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)' }}>
+                            <Text style={{ fontSize: 12, color: colors.cardTextMuted }}>
                               {d.illumination}%
                             </Text>
                           </View>

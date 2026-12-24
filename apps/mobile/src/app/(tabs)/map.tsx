@@ -64,7 +64,7 @@ if (Platform.OS !== 'web') {
 const SCREEN_HEIGHT = Dimensions.get('window').height;
 const SHEET_HEIGHT = SCREEN_HEIGHT * 0.84;
 
-const UNDERWATER_BG = `${process.env.EXPO_PUBLIC_APP_URL}/anything-uploads/67fc405a-0bd4-4a2a-b166-9ea82c079619.jpg`;
+const UNDERWATER_BG = require('../../../assets/images/underwater-reef.jpg');
 const freshColor = '#34D399';
 const saltColor = '#38BDF8';
 
@@ -1262,7 +1262,7 @@ export default function MapScreen() {
       {isDark ? (
         <>
           <Image
-            source={{ uri: UNDERWATER_BG }}
+            source={UNDERWATER_BG}
             style={StyleSheet.absoluteFill}
             contentFit="cover"
             cachePolicy="memory-disk"
@@ -1443,7 +1443,20 @@ export default function MapScreen() {
 
         {/* Map section */}
         <View style={{ marginHorizontal: 16, marginTop: 4 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              marginBottom: 10,
+              alignSelf: 'flex-start',
+              paddingHorizontal: isDark ? 0 : 10,
+              paddingVertical: isDark ? 0 : 6,
+              borderRadius: 12,
+              backgroundColor: isDark ? 'transparent' : 'rgba(247,253,251,0.94)',
+              borderWidth: isDark ? 0 : 1,
+              borderColor: isDark ? 'transparent' : '#FFFFFF',
+            }}
+          >
             <MapPin size={16} color={tealLight} />
             <Text
               style={{
@@ -1624,7 +1637,20 @@ export default function MapScreen() {
 
         {/* Species tabs */}
         <View style={{ marginHorizontal: 16, marginTop: 24 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 14 }}>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              marginBottom: 14,
+              alignSelf: 'flex-start',
+              paddingHorizontal: isDark ? 0 : 10,
+              paddingVertical: isDark ? 0 : 6,
+              borderRadius: 12,
+              backgroundColor: isDark ? 'transparent' : 'rgba(247,253,251,0.94)',
+              borderWidth: isDark ? 0 : 1,
+              borderColor: isDark ? 'transparent' : '#FFFFFF',
+            }}
+          >
             <Fish size={16} color={tealLight} />
             <Text style={{ fontSize: 15, fontWeight: '700', color: colors.text, marginLeft: 6 }}>
               Fish Species Nearby
@@ -1651,7 +1677,7 @@ export default function MapScreen() {
           <View
             style={{
               flexDirection: 'row',
-              backgroundColor: isDark ? 'rgba(8,20,45,0.5)' : 'rgba(13,148,136,0.06)',
+              backgroundColor: isDark ? 'rgba(8,20,45,0.5)' : 'rgba(255,255,255,0.94)',
               borderRadius: 10,
               padding: 4,
               marginBottom: 14,
@@ -1671,7 +1697,7 @@ export default function MapScreen() {
                     activeTab === tabItem
                       ? isDark
                         ? 'rgba(45,212,191,0.22)'
-                        : 'rgba(13,148,136,0.14)'
+                        : '#D7EFEB'
                       : 'transparent',
                   alignItems: 'center',
                   flexDirection: 'row',
@@ -1762,9 +1788,22 @@ export default function MapScreen() {
 
         {/* Full list */}
         <View style={{ marginHorizontal: 16, marginTop: 24 }}>
-          <Text style={{ fontSize: 15, fontWeight: '700', color: colors.text, marginBottom: 12 }}>
-            🌊 All {activeTab} Species Near You
-          </Text>
+          <View
+            style={{
+              alignSelf: 'flex-start',
+              marginBottom: 12,
+              paddingHorizontal: isDark ? 0 : 10,
+              paddingVertical: isDark ? 0 : 6,
+              borderRadius: 12,
+              backgroundColor: isDark ? 'transparent' : 'rgba(247,253,251,0.94)',
+              borderWidth: isDark ? 0 : 1,
+              borderColor: isDark ? 'transparent' : '#FFFFFF',
+            }}
+          >
+            <Text style={{ fontSize: 15, fontWeight: '700', color: colors.text }}>
+              🌊 All {activeTab} Species Near You
+            </Text>
+          </View>
 
           {speciesLoading
             ? [1, 2, 3].map((i) => (

@@ -33,9 +33,11 @@ import { useAuth } from '@/utils/auth/useAuth';
 import { useInAppPurchase } from '@/utils/iap';
 import LogoBadge from '@/components/LogoBadge';
 import RisingBubbles from '@/components/RisingBubbles';
+import CoralBackground from '@/components/CoralBackground';
+import { useTheme } from '@/utils/useTheme';
 import UpgradeSheet from '@/components/UpgradeSheet';
 
-const UNDERWATER_BG = `${process.env.EXPO_PUBLIC_APP_URL}/anything-uploads/67fc405a-0bd4-4a2a-b166-9ea82c079619.jpg`;
+const UNDERWATER_BG = require('../../../assets/images/underwater-reef.jpg');
 const PRO_BADGE_URL =
   `${process.env.EXPO_PUBLIC_APP_URL}/anything-uploads/259f7140-6eba-462a-ac06-4668a8cd8a95.png`;
 const tealLight = '#2DD4BF';
@@ -120,7 +122,7 @@ const MENU_ITEMS = [
     items: [
       {
         label: 'Fishing Regulations',
-        sub: 'State-by-state rules & limits',
+        sub: 'Official U.S. state agency rules',
         icon: AlertCircle,
         color: '#F87171',
         bg: 'rgba(127,29,29,0.32)',
@@ -212,6 +214,7 @@ const MENU_ITEMS = [
 ];
 
 export default function MoreScreen() {
+  const { isDark, colors } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { auth, signIn, signOut } = useAuth();
@@ -269,16 +272,20 @@ export default function MoreScreen() {
   };
 
   return (
-    <View style={styles.bg}>
-      <Image
-        source={{ uri: UNDERWATER_BG }}
-        style={StyleSheet.absoluteFill}
-        contentFit="cover"
-        cachePolicy="memory-disk"
-        pointerEvents="none"
-      />
-      <View style={[StyleSheet.absoluteFill, styles.overlay]} pointerEvents="none" />
-      <RisingBubbles />
+    <View style={[styles.bg, { backgroundColor: colors.bg }]}>
+      {isDark ? (
+        <>
+          <Image
+            source={UNDERWATER_BG}
+            style={StyleSheet.absoluteFill}
+            contentFit="cover"
+            cachePolicy="memory-disk"
+            pointerEvents="none"
+          />
+          <View style={[StyleSheet.absoluteFill, styles.overlay]} pointerEvents="none" />
+          <RisingBubbles />
+        </>
+      ) : <CoralBackground />}
 
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -303,14 +310,14 @@ export default function MoreScreen() {
           >
             <LogoBadge size={90} />
           </View>
-          <Text style={styles.pageTitle}>More</Text>
-          <Text style={styles.pageSub}>All features & settings</Text>
+          <Text style={[styles.pageTitle, { color: colors.text, textShadowColor: isDark ? 'rgba(0,0,0,0.5)' : 'transparent' }]}>More</Text>
+          <Text style={[styles.pageSub, { color: colors.textSub }]}>All features & settings</Text>
         </View>
 
         {/* Auth card */}
         <View style={{ marginHorizontal: 16, marginBottom: 4 }}>
           {auth ? (
-            <View style={[styles.proCard, { gap: 0 }]}>
+            <View style={[styles.proCard, { gap: 0, backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
               <View
                 style={{
                   width: 48,
@@ -328,10 +335,10 @@ export default function MoreScreen() {
                 </Text>
               </View>
               <View style={{ flex: 1, marginLeft: 14 }}>
-                <Text style={{ color: '#FFFFFF', fontSize: 15, fontWeight: '700' }}>
+                <Text style={{ color: colors.cardText, fontSize: 15, fontWeight: '700' }}>
                   {auth.user?.name || 'Angler'}
                 </Text>
-                <Text style={{ color: 'rgba(165,243,252,0.6)', fontSize: 12, marginTop: 1 }}>
+                <Text style={{ color: colors.cardTextMuted, fontSize: 12, marginTop: 1 }}>
                   {auth.user?.email}
                 </Text>
               </View>
@@ -349,14 +356,14 @@ export default function MoreScreen() {
                   borderColor: 'rgba(239,68,68,0.3)',
                 }}
               >
-                <LogOut size={14} color="#FCA5A5" />
-                <Text style={{ color: '#FCA5A5', fontSize: 13, fontWeight: '700' }}>Sign Out</Text>
+                <LogOut size={14} color={isDark ? '#FCA5A5' : '#B42318'} />
+                <Text style={{ color: isDark ? '#FCA5A5' : '#B42318', fontSize: 13, fontWeight: '700' }}>Sign Out</Text>
               </TouchableOpacity>
             </View>
           ) : (
             <TouchableOpacity
               onPress={() => signIn()}
-              style={[styles.proCard, { justifyContent: 'space-between' }]}
+              style={[styles.proCard, { justifyContent: 'space-between', backgroundColor: colors.card, borderColor: colors.cardBorder }]}
             >
               <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
                 <View
@@ -374,7 +381,7 @@ export default function MoreScreen() {
                   <User size={22} color={tealLight} />
                 </View>
                 <View style={{ flex: 1, marginLeft: 14 }}>
-                  <Text style={{ color: '#FFFFFF', fontSize: 15, fontWeight: '700' }}>
+                  <Text style={{ color: colors.cardText, fontSize: 15, fontWeight: '700' }}>
                     Sign In to Your Account
                   </Text>
                   <Text style={styles.proSub}>Save catches, sync across devices</Text>
@@ -411,7 +418,7 @@ export default function MoreScreen() {
                 contentFit="contain"
               />
               <View style={{ flex: 1 }}>
-                <Text style={{ color: '#FFFFFF', fontSize: 15, fontWeight: '800' }}>
+                <Text style={{ color: colors.cardText, fontSize: 15, fontWeight: '800' }}>
                   Reel-Smart Pro
                 </Text>
                 <Text style={styles.proSub}>AI Fish ID · Tides · 7-Day Forecast · More</Text>
@@ -436,7 +443,8 @@ export default function MoreScreen() {
                 style={[
                   styles.proUpgradeCard,
                   {
-                    borderColor: glowBorderColor,
+                    backgroundColor: isDark ? 'rgba(20, 12, 2, 0.88)' : '#FFFFFF',
+                    borderColor: isDark ? glowBorderColor : '#E8C36A',
                     shadowOpacity: glowShadowOpacity,
                   },
                 ]}
@@ -450,13 +458,13 @@ export default function MoreScreen() {
                   />
                   <View style={{ flex: 1 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                      <Text style={styles.proUpgradeTitle}>Reel-Smart Pro</Text>
+                      <Text style={[styles.proUpgradeTitle, { color: isDark ? '#FCD34D' : '#8A5B00', textShadowColor: 'transparent' }]}>Reel-Smart Pro</Text>
                       <View style={styles.proUpgradePill}>
                         <Sparkles size={10} color="#F59E0B" />
                         <Text style={styles.proUpgradePillText}>UPGRADE</Text>
                       </View>
                     </View>
-                    <Text style={{ color: 'rgba(165,243,252,0.65)', fontSize: 12, marginTop: 2 }}>
+                    <Text style={{ color: colors.cardTextMuted, fontSize: 12, marginTop: 2 }}>
                       Unlock the full fishing experience
                     </Text>
                   </View>
@@ -478,7 +486,7 @@ export default function MoreScreen() {
                       <Text
                         style={{
                           fontSize: 12.5,
-                          color: 'rgba(255,255,255,0.75)',
+                          color: colors.cardText,
                           flex: 1,
                           lineHeight: 17,
                         }}
@@ -499,10 +507,9 @@ export default function MoreScreen() {
                       key={plan.label}
                       style={{
                         flex: 1,
-                        backgroundColor:
-                          plan.label === 'Annual'
-                            ? 'rgba(245,158,11,0.15)'
-                            : 'rgba(255,255,255,0.06)',
+                        backgroundColor: plan.label === 'Annual'
+                          ? (isDark ? 'rgba(245,158,11,0.15)' : '#FFF4D6')
+                          : (isDark ? 'rgba(255,255,255,0.06)' : colors.inputBg),
                         borderRadius: 10,
                         padding: 9,
                         borderWidth: 1,
@@ -517,12 +524,12 @@ export default function MoreScreen() {
                         style={{
                           fontSize: 12,
                           fontWeight: '700',
-                          color: plan.label === 'Annual' ? '#FCD34D' : '#fff',
+                          color: plan.label === 'Annual' ? (isDark ? '#FCD34D' : '#8A5B00') : colors.cardText,
                         }}
                       >
                         {plan.label}
                       </Text>
-                      <Text style={{ fontSize: 10, color: 'rgba(255,255,255,0.4)', marginTop: 1 }}>
+                      <Text style={{ fontSize: 10, color: colors.cardTextMuted, marginTop: 1 }}>
                         {plan.sub}
                       </Text>
                     </View>
@@ -547,8 +554,8 @@ export default function MoreScreen() {
         {/* Sections */}
         {MENU_ITEMS.map((section) => (
           <View key={section.section} style={{ marginHorizontal: 16, marginTop: 22 }}>
-            <Text style={styles.sectionLabel}>{section.section}</Text>
-            <View style={styles.menuCard}>
+            <Text style={[styles.sectionLabel, { color: isDark ? '#2DD4BF' : colors.teal }]}>{section.section}</Text>
+            <View style={[styles.menuCard, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
               {section.items.map((item, i) => {
                 const Icon = item.icon;
                 return (
@@ -569,14 +576,14 @@ export default function MoreScreen() {
                       },
                     ]}
                   >
-                    <View style={[styles.iconBox, { backgroundColor: item.bg }]}>
+                    <View style={[styles.iconBox, { backgroundColor: isDark ? item.bg : '#EEF5F6', borderColor: colors.cardBorder }]}>
                       <Icon size={20} color={item.color} />
                     </View>
                     <View style={{ flex: 1 }}>
-                      <Text style={styles.menuLabel}>{item.label}</Text>
-                      <Text style={styles.menuSub}>{item.sub}</Text>
+                      <Text style={[styles.menuLabel, { color: colors.cardText }]}>{item.label}</Text>
+                      <Text style={[styles.menuSub, { color: colors.cardTextMuted }]}>{item.sub}</Text>
                     </View>
-                    <ChevronRight size={16} color="rgba(255,255,255,0.3)" />
+                    <ChevronRight size={16} color={colors.textMuted} />
                   </TouchableOpacity>
                 );
               })}

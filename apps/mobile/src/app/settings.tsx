@@ -6,6 +6,8 @@ import { useRouter } from 'expo-router';
 import {
   Bell,
   MapPin,
+  Navigation,
+  Crown,
   Ruler,
   Globe,
   Trash2,
@@ -26,6 +28,7 @@ import { openURL } from 'expo-linking';
 // Use dynamic import inside handlers instead (same pattern as _layout.tsx initAds).
 import BottomNavBar from '@/components/BottomNavBar';
 import RisingBubbles from '@/components/RisingBubbles';
+import CoralBackground from '@/components/CoralBackground';
 import LogoBadge from '@/components/LogoBadge';
 import { useSettings } from '@/utils/useSettings';
 import { useTheme } from '@/utils/useTheme';
@@ -38,7 +41,7 @@ import {
   stopBackgroundLocationTracking,
 } from '@/utils/useLocation';
 
-const UNDERWATER_BG = `${process.env.EXPO_PUBLIC_APP_URL}/anything-uploads/67fc405a-0bd4-4a2a-b166-9ea82c079619.jpg`;
+const UNDERWATER_BG = require('../../assets/images/underwater-reef.jpg');
 const PRO_BADGE_URL =
   `${process.env.EXPO_PUBLIC_APP_URL}/anything-uploads/259f7140-6eba-462a-ac06-4668a8cd8a95.png`;
 
@@ -71,6 +74,13 @@ export default function SettingsScreen() {
       const result = await executeRestore(setIsSubscribed);
       if (result?.success) {
         Alert.alert('Restored!', 'Your Pro subscription has been restored.');
+      } else if (result?.error) {
+        Alert.alert(
+          'Restore Unavailable',
+          Platform.OS === 'android'
+            ? 'Could not connect to Google Play Billing to restore purchases. Please check your connection and try again.'
+            : 'Could not connect to the App Store to restore purchases. Please check your connection and try again.'
+        );
       } else {
         Alert.alert('Nothing to Restore', 'No previous purchase found for this account.');
       }
@@ -193,10 +203,10 @@ export default function SettingsScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      {isDark && (
+      {isDark ? (
         <>
           <Image
-            source={{ uri: UNDERWATER_BG }}
+            source={UNDERWATER_BG}
             style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
             contentFit="cover"
             cachePolicy="memory-disk"
@@ -215,6 +225,8 @@ export default function SettingsScreen() {
           />
           <RisingBubbles />
         </>
+      ) : (
+        <CoralBackground />
       )}
 
       {/* Header */}
@@ -243,17 +255,11 @@ export default function SettingsScreen() {
         {/* ── Subscription ── */}
         <SectionLabel label="Subscription" teal={tealLight} />
         <SettingsCard
-          bg={isDark ? 'rgba(8,20,45,0.68)' : 'rgba(255,255,255,0.97)'}
+          bg={colors.card}
           border={cardBorder}
         >
           <LinkRow
-            icon={
-              <Image
-                source={{ uri: PRO_BADGE_URL }}
-                style={{ width: 20, height: 20 }}
-                contentFit="contain"
-              />
-            }
+            icon={<Crown size={18} color="#FBBF24" />}
             label={subscriptionItem.label}
             sub={subscriptionItem.sub}
             onPress={subscriptionItem.onPress}
@@ -276,7 +282,7 @@ export default function SettingsScreen() {
         {/* ── Notifications ── */}
         <SectionLabel label="Notifications" teal={tealLight} />
         <SettingsCard
-          bg={isDark ? 'rgba(8,20,45,0.68)' : 'rgba(255,255,255,0.97)'}
+          bg={colors.card}
           border={cardBorder}
         >
           <ToggleRow
@@ -296,7 +302,7 @@ export default function SettingsScreen() {
         {/* ── Location & Map ── */}
         <SectionLabel label="Location & Map" teal={tealLight} />
         <SettingsCard
-          bg={isDark ? 'rgba(8,20,45,0.68)' : 'rgba(255,255,255,0.97)'}
+          bg={colors.card}
           border={cardBorder}
         >
           <ToggleRow
@@ -311,69 +317,54 @@ export default function SettingsScreen() {
             border={cardBorder}
             switchOff={colors.switchTrackOff}
           />
-          {/* Add Background GPS Tracking toggle row here - it should be in the Location section */}
-          {/* Example pattern (adjust to match existing rows): */}
-          <TouchableOpacity
-            onPress={() => handleBackgroundTracking(getSetting('backgroundTracking'))}
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              paddingVertical: 14,
-              paddingHorizontal: 16,
-              backgroundColor: colors.card,
-              borderBottomWidth: 1,
-              borderBottomColor: cardBorder,
-            }}
-          >
-            <View
-              style={{
-                width: 32,
-                height: 32,
-                borderRadius: 8,
-                backgroundColor: isDark ? 'rgba(45,212,191,0.15)' : 'rgba(13,148,136,0.1)',
-                alignItems: 'center',
-                justifyContent: 'center',
-                marginRight: 12,
-              }}
-            >
-              <MapPin size={18} color={tealLight} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text
-                style={{
-                  fontSize: 15,
-                  fontWeight: '600',
-                  color: colors.text,
-                  marginBottom: 2,
-                }}
-              >
-                Background GPS Tracking
-              </Text>
-              <Text style={{ fontSize: 12, color: colors.textMuted }}>
-                Keep map and catches accurate while fishing
-              </Text>
-            </View>
-            <Switch
+          {Platform.OS !== 'android' ? (
+            <ToggleRow
+              icon={<Navigation size={18} color={tealLight} />}
+              label="Background GPS Tracking"
+              sub="Keep map and catches accurate while fishing"
               value={getSetting('backgroundTracking')}
-              onValueChange={(v) => handleBackgroundTracking(v)}
-              trackColor={{ false: colors.cardBorder, true: tealLight }}
-              thumbColor={getSetting('backgroundTracking') ? '#FFFFFF' : colors.cardBorder}
+              onToggle={() => handleBackgroundTracking(getSetting('backgroundTracking'))}
+              teal={tealLight}
+              textColor={colors.text}
+              mutedColor={colors.textMuted}
+              border={cardBorder}
+              switchOff={colors.switchTrackOff}
             />
-          </TouchableOpacity>
+          ) : null}
         </SettingsCard>
 
         {/* ── Display ── */}
         <SectionLabel label="Display" teal={tealLight} />
         <SettingsCard
-          bg={isDark ? 'rgba(8,20,45,0.68)' : 'rgba(255,255,255,0.97)'}
+          bg={colors.card}
           border={cardBorder}
         >
           <ToggleRow
+            icon={<Sun size={18} color="#38BDF8" />}
+            label="Automatic Day/Night"
+            sub="Match your device’s scheduled light and dark theme"
+            value={getSetting('automaticTheme')}
+            onToggle={() => toggle('automaticTheme')}
+            showDivider
+            teal={tealLight}
+            textColor={colors.text}
+            mutedColor={colors.textMuted}
+            border={cardBorder}
+            switchOff={colors.switchTrackOff}
+          />
+          <ToggleRow
             icon={isDark ? <Moon size={18} color="#A78BFA" /> : <Sun size={18} color="#F59E0B" />}
             label="Light Mode"
-            sub={isDark ? 'Switch to a bright, light interface' : 'Currently in light mode'}
-            value={!!toggles['lightMode']}
-            onToggle={() => toggle('lightMode')}
+            sub={getSetting('automaticTheme') ? 'Turn off automatic mode to choose manually' : isDark ? 'Switch to a bright, light interface' : 'Currently in light mode'}
+            value={!isDark}
+            onToggle={() => {
+              if (getSetting('automaticTheme')) {
+                setSetting('automaticTheme', false);
+                setSetting('lightMode', isDark);
+              } else {
+                toggle('lightMode');
+              }
+            }}
             showDivider
             teal={tealLight}
             textColor={colors.text}
@@ -398,7 +389,7 @@ export default function SettingsScreen() {
         {/* ── Catch Log ── */}
         <SectionLabel label="Catch Log" teal={tealLight} />
         <SettingsCard
-          bg={isDark ? 'rgba(8,20,45,0.68)' : 'rgba(255,255,255,0.97)'}
+          bg={colors.card}
           border={cardBorder}
         >
           <SegmentRow
@@ -440,7 +431,7 @@ export default function SettingsScreen() {
         {/* ── Map Style ── */}
         <SectionLabel label="Map" teal={tealLight} />
         <SettingsCard
-          bg={isDark ? 'rgba(8,20,45,0.68)' : 'rgba(255,255,255,0.97)'}
+          bg={colors.card}
           border={cardBorder}
         >
           <SegmentRow
@@ -465,7 +456,7 @@ export default function SettingsScreen() {
         {/* ── Data ── */}
         <SectionLabel label="Data" teal={tealLight} />
         <SettingsCard
-          bg={isDark ? 'rgba(8,20,45,0.68)' : 'rgba(255,255,255,0.97)'}
+          bg={colors.card}
           border={cardBorder}
         >
           <ToggleRow
@@ -496,7 +487,7 @@ export default function SettingsScreen() {
         {/* ── Privacy & Ads ── */}
         <SectionLabel label="Privacy & Ads" teal={tealLight} />
         <SettingsCard
-          bg={isDark ? 'rgba(8,20,45,0.68)' : 'rgba(255,255,255,0.97)'}
+          bg={colors.card}
           border={cardBorder}
         >
           <LinkRow
@@ -523,7 +514,7 @@ export default function SettingsScreen() {
         {/* ── Legal & Privacy ── */}
         <SectionLabel label="Legal & Privacy" teal={tealLight} />
         <SettingsCard
-          bg={isDark ? 'rgba(8,20,45,0.68)' : 'rgba(255,255,255,0.97)'}
+          bg={colors.card}
           border={cardBorder}
         >
           <LinkRow
@@ -560,7 +551,7 @@ export default function SettingsScreen() {
         {/* ── About ── */}
         <SectionLabel label="About" teal={tealLight} />
         <SettingsCard
-          bg={isDark ? 'rgba(8,20,45,0.68)' : 'rgba(255,255,255,0.97)'}
+          bg={colors.card}
           border={cardBorder}
         >
           <LinkRow
@@ -730,7 +721,7 @@ function ToggleRow({
         <Switch
           value={value}
           onValueChange={onToggle}
-          trackColor={{ false: switchOff, true: 'rgba(13,148,136,0.7)' }}
+          trackColor={{ false: switchOff, true: teal }}
           thumbColor={value ? teal : 'rgba(200,200,200,0.9)'}
         />
       }

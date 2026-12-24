@@ -651,18 +651,29 @@ describe('executeRestore', () => {
     expect(mockGetOfferings).not.toHaveBeenCalled();
   });
 
-  test('returns success false when no active entitlements', async () => {
+  test('returns success false without error when no active entitlements', async () => {
     mockRestorePurchases.mockResolvedValue({ entitlements: { active: {} } });
     const setIsSubscribed = jest.fn();
     const result = await executeRestore(setIsSubscribed);
     expect(result.success).toBe(false);
+    expect(result.error).toBeUndefined();
     expect(setIsSubscribed).toHaveBeenCalledWith(false);
   });
 
-  test('handles errors gracefully', async () => {
+  test('reports restore_failed when the store restore throws an error', async () => {
     mockRestorePurchases.mockRejectedValue(new Error('network error'));
     const result = await executeRestore(jest.fn());
-    expect(result).toEqual({ success: false });
+    expect(result).toEqual({ success: false, error: 'restore_failed' });
+  });
+
+  test('reports not_configured when RevenueCat SDK is not configured', async () => {
+    mockRestorePurchases.mockRejectedValue(
+      Object.assign(new Error('There is no singleton instance. Make sure you configure Purchases.'), {
+        code: 28,
+      })
+    );
+    const result = await executeRestore(jest.fn());
+    expect(result).toEqual({ success: false, error: 'not_configured' });
   });
 
   test('sets isSubscribed true when restore finds active entitlements', async () => {

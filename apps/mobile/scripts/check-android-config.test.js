@@ -5,12 +5,17 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const test = require('node:test');
 
-const { validateEasAndroidApplicationIds } = require('./check-android-config');
+const {
+  validateEasAndroidApplicationIds,
+  validateProductionAppUrl,
+  validateProductionPlayStoreApiKey,
+} = require('./check-android-config');
 
 const mobileRoot = path.resolve(__dirname, '..');
 const repositoryRoot = path.resolve(mobileRoot, '../..');
 const androidPackage = 'com.example.reelsmart';
 const mapsKey = 'maps-key-must-never-appear-in-errors';
+const playRevenueCatKey = 'goog_key_must_never_appear_in_errors';
 
 function loadAppConfig(env) {
   const result = spawnSync(
@@ -48,8 +53,18 @@ test('production Android build increments beyond the version already on Play', (
     fs.readFileSync(path.join(mobileRoot, 'app.json'), 'utf8'),
   );
 
-  assert.equal(appConfig.android.versionCode, 82);
+  assert.equal(appConfig.android.versionCode, 87);
   assert.equal(staticConfig.expo.android.versionCode, appConfig.android.versionCode);
+});
+
+test('Play Store EAS profiles set the production API base URL', () => {
+  const easConfig = JSON.parse(fs.readFileSync(path.join(mobileRoot, 'eas.json'), 'utf8'));
+
+  assert.equal(easConfig.build.production.env.EXPO_PUBLIC_APP_URL, 'https://login.reel-smart.com');
+  assert.equal(
+    easConfig.build['play-store-testing'].env.EXPO_PUBLIC_APP_URL,
+    'https://login.reel-smart.com',
+  );
 });
 
 test('Android config omits and blocks broad media storage permissions in favor of the system photo picker', () => {
@@ -60,6 +75,54 @@ test('Android config omits and blocks broad media storage permissions in favor o
   assert.equal(permissions.includes('android.permission.READ_MEDIA_VIDEO'), false);
   assert.equal(blocked.includes('android.permission.READ_MEDIA_IMAGES'), true);
   assert.equal(blocked.includes('android.permission.READ_MEDIA_VIDEO'), true);
+});
+
+test('Android requests foreground location only and disables background tracking', () => {
+  const staticConfig = JSON.parse(
+    fs.readFileSync(path.join(mobileRoot, 'app.json'), 'utf8'),
+  );
+  const permissions = appConfig.android.permissions ?? [];
+  const staticPermissions = staticConfig.expo.android.permissions ?? [];
+  const locationPlugin = appConfig.plugins.find(
+    (plugin) => Array.isArray(plugin) && plugin[0] === 'expo-location',
+  );
+  const staticLocationPlugin = staticConfig.expo.plugins.find(
+    (plugin) => Array.isArray(plugin) && plugin[0] === 'expo-location',
+  );
+
+  assert.equal(permissions.includes('android.permission.ACCESS_COARSE_LOCATION'), true);
+  assert.equal(permissions.includes('android.permission.ACCESS_FINE_LOCATION'), true);
+  assert.equal(permissions.includes('android.permission.ACCESS_BACKGROUND_LOCATION'), false);
+  assert.equal(staticPermissions.includes('android.permission.ACCESS_BACKGROUND_LOCATION'), false);
+  assert.equal(locationPlugin?.[1]?.isAndroidBackgroundLocationEnabled, false);
+  assert.equal(staticLocationPlugin?.[1]?.isAndroidBackgroundLocationEnabled, false);
+});
+
+test('Android manifest plugin removes background location injected by dependencies', async () => {
+  const withLocationPermissions = require('../plugins/withLocationPermissions');
+  const config = withLocationPermissions({
+    name: 'test',
+    slug: 'test',
+    modRequest: { projectRoot: mobileRoot },
+  });
+  const result = await config.mods.android.manifest({
+    ...config,
+    modResults: {
+      manifest: {
+        'uses-permission': [
+          { $: { 'android:name': 'android.permission.ACCESS_BACKGROUND_LOCATION' } },
+        ],
+      },
+    },
+    modRequest: { projectRoot: mobileRoot, platformProjectRoot: mobileRoot },
+  });
+  const permissions = result.modResults.manifest['uses-permission'].map(
+    (permission) => permission.$['android:name'],
+  );
+
+  assert.equal(permissions.includes('android.permission.ACCESS_BACKGROUND_LOCATION'), false);
+  assert.equal(permissions.includes('android.permission.ACCESS_COARSE_LOCATION'), true);
+  assert.equal(permissions.includes('android.permission.ACCESS_FINE_LOCATION'), true);
 });
 
 test('Android development variant installs beside Play without claiming production links', () => {
@@ -206,6 +269,102 @@ test('Android build configuration fails closed when the Maps key is missing', ()
     /Android build configuration check failed: EXPO_PUBLIC_GOOGLE_MAPS_API_KEY is not configured\./,
   );
   assert.doesNotMatch(output, new RegExp(mapsKey));
+});
+
+test('Android production build configuration fails closed when EXPO_PUBLIC_APP_URL is missing or non-production', () => {
+  const missingResult = spawnSync(process.execPath, ['scripts/check-android-config.js'], {
+    cwd: mobileRoot,
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      APP_VARIANT: 'production',
+      EAS_BUILD_PLATFORM: 'android',
+      EAS_BUILD_PROFILE: 'production',
+      EXPO_PUBLIC_GOOGLE_MAPS_API_KEY: mapsKey,
+      EXPO_PUBLIC_APP_URL: '',
+    },
+  });
+  const missingOutput = `${missingResult.stdout ?? ''}${missingResult.stderr ?? ''}`;
+
+  assert.equal(missingResult.status, 1, missingOutput);
+  assert.match(
+    missingOutput,
+    /Android build configuration check failed: EXPO_PUBLIC_APP_URL is not configured\./,
+  );
+
+  assert.throws(
+    () => validateProductionAppUrl('http://login.reel-smart.com'),
+    /must use https:\/\//,
+  );
+  assert.throws(
+    () => validateProductionAppUrl('https://example.spock.replit.dev'),
+    /must not point to a local or development host/,
+  );
+
+  const validResult = spawnSync(process.execPath, ['scripts/check-android-config.js'], {
+    cwd: mobileRoot,
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      APP_VARIANT: 'production',
+      EAS_BUILD_PLATFORM: 'android',
+      EAS_BUILD_PROFILE: 'production',
+      EXPO_PUBLIC_GOOGLE_MAPS_API_KEY: mapsKey,
+      EXPO_PUBLIC_APP_URL: 'https://login.reel-smart.com',
+      EXPO_PUBLIC_REVENUE_CAT_PLAY_STORE_API_KEY: playRevenueCatKey,
+    },
+  });
+  const validOutput = `${validResult.stdout ?? ''}${validResult.stderr ?? ''}`;
+
+  assert.equal(validResult.status, 0, validOutput);
+  assert.match(validOutput, /App API URL: https:\/\/login\.reel-smart\.com/);
+  assert.match(validOutput, /RevenueCat Play Store API key: configured \(value hidden\)/);
+  assert.doesNotMatch(validOutput, new RegExp(playRevenueCatKey));
+});
+
+test('Android production build configuration fails closed when EXPO_PUBLIC_REVENUE_CAT_PLAY_STORE_API_KEY is missing or wrong platform', () => {
+  const missingResult = spawnSync(process.execPath, ['scripts/check-android-config.js'], {
+    cwd: mobileRoot,
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      APP_VARIANT: 'production',
+      EAS_BUILD_PLATFORM: 'android',
+      EAS_BUILD_PROFILE: 'production',
+      EXPO_PUBLIC_GOOGLE_MAPS_API_KEY: mapsKey,
+      EXPO_PUBLIC_APP_URL: 'https://login.reel-smart.com',
+      EXPO_PUBLIC_REVENUE_CAT_PLAY_STORE_API_KEY: '',
+    },
+  });
+  const missingOutput = `${missingResult.stdout ?? ''}${missingResult.stderr ?? ''}`;
+
+  assert.equal(missingResult.status, 1, missingOutput);
+  assert.match(
+    missingOutput,
+    /Android build configuration check failed: EXPO_PUBLIC_REVENUE_CAT_PLAY_STORE_API_KEY is not configured\./,
+  );
+
+  for (const invalidKey of ['test_abc123', 'appl_abc123']) {
+    assert.throws(
+      () => validateProductionPlayStoreApiKey(invalidKey),
+      (error) => {
+        assert.match(error.message, /must be a Google Play RevenueCat API key/);
+        assert.doesNotMatch(error.message, new RegExp(invalidKey));
+        return true;
+      },
+    );
+  }
+
+  assert.throws(
+    () => validateProductionPlayStoreApiKey('goog_'),
+    /must be a Google Play RevenueCat API key/,
+  );
+  assert.throws(
+    () => validateProductionPlayStoreApiKey('   '),
+    /EXPO_PUBLIC_REVENUE_CAT_PLAY_STORE_API_KEY is not configured\./,
+  );
+
+  assert.equal(validateProductionPlayStoreApiKey(playRevenueCatKey), true);
 });
 
 for (const sectionName of ['build', 'submit']) {

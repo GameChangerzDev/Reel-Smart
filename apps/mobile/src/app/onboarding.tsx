@@ -37,13 +37,15 @@ import {
   type ListRenderItemInfo,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import CoralBackground from '@/components/CoralBackground';
+import { useTheme } from '@/utils/useTheme';
 
 export const ONBOARDING_KEY = 'reel_smart_onboarding_done';
 
 const { width: SW } = Dimensions.get('window');
 
 const LOGO_SOURCE = require('../../assets/images/brand/reel-smart-transparent.png');
-const UNDERWATER_BG = `${process.env.EXPO_PUBLIC_APP_URL}/anything-uploads/67fc405a-0bd4-4a2a-b166-9ea82c079619.jpg`;
+const UNDERWATER_BG = require('../../assets/images/underwater-reef.jpg');
 const PRO_BADGE_URL =
   `${process.env.EXPO_PUBLIC_APP_URL}/anything-uploads/259f7140-6eba-462a-ac06-4668a8cd8a95.png`;
 
@@ -560,10 +562,9 @@ function SpeciesMockup({ tint }: { tint: string }) {
 // ── Mockup: Regulations ──
 function RegulationsMockup({ tint }: { tint: string }) {
   const rules = [
-    { icon: '📏', label: 'Min Size', value: '14 inches' },
-    { icon: '🎣', label: 'Daily Bag', value: '5 fish' },
-    { icon: '📅', label: 'Season', value: 'Jan 1 – Dec 31' },
-    { icon: '📝', label: 'License', value: 'Required' },
+    { icon: '🇺🇸', label: 'Coverage', value: 'U.S. states' },
+    { icon: '🏛️', label: 'Source', value: 'State agency' },
+    { icon: '🔗', label: 'Rules', value: 'Official link' },
   ];
   return (
     <PhoneFrame tint={tint}>
@@ -578,7 +579,7 @@ function RegulationsMockup({ tint }: { tint: string }) {
         }}
       >
         <Text style={{ color: '#FCD34D', fontSize: 10, fontWeight: '800', textAlign: 'center' }}>
-          Florida · Largemouth Bass
+          U.S. State Regulations
         </Text>
       </View>
       <View style={{ gap: 5 }}>
@@ -774,10 +775,10 @@ const SLIDES: Slide[] = [
     tint: TEAL,
     title: 'AI Fish\nIdentification',
     subtitle:
-      'Snap a photo of any catch. Our AI instantly names the species and shows local size limits.',
+      'Snap a photo of any catch. Our AI suggests the species and likely look-alikes.',
     bullets: [
       { text: 'Powered by Google Vision AI' },
-      { text: 'Species name + regulations in seconds' },
+      { text: 'Species name and likely look-alikes in seconds' },
       { text: 'Works on freshwater & saltwater fish' },
     ],
     MockupComponent: FishIdMockup,
@@ -872,11 +873,11 @@ const SLIDES: Slide[] = [
     tint: '#FCD34D',
     title: 'Fishing\nRegulations',
     subtitle:
-      'State-by-state rules, bag limits, size minimums, and license requirements — always up to date.',
+      'Quick links to official U.S. state fishing regulations. State rules do not cover every water.',
     bullets: [
-      { text: 'Regulations by state & species' },
-      { text: 'Size limits, bag limits, open seasons' },
-      { text: 'License info for your location' },
+      { text: 'Official rules for each U.S. state' },
+      { text: 'Opens the official agency page' },
+      { text: 'U.S. states only' },
     ],
     MockupComponent: RegulationsMockup,
   },
@@ -921,6 +922,7 @@ async function markOnboardingDone() {
 // ─── SlideView ────────────────────────────────────────────────────────────────
 
 function SlideView({ item, isActive }: { item: Slide; isActive: boolean }) {
+  const { colors } = useTheme();
   const scaleAnim = useRef(new Animated.Value(isActive ? 1 : 0.88)).current;
   const opacityAnim = useRef(new Animated.Value(isActive ? 1 : 0.35)).current;
 
@@ -998,7 +1000,7 @@ function SlideView({ item, isActive }: { item: Slide; isActive: boolean }) {
           style={{
             fontSize: 28,
             fontWeight: '900',
-            color: '#FFFFFF',
+            color: colors.text,
             textAlign: 'center',
             lineHeight: 34,
             letterSpacing: -0.5,
@@ -1009,7 +1011,7 @@ function SlideView({ item, isActive }: { item: Slide; isActive: boolean }) {
         <Text
           style={{
             fontSize: 14,
-            color: 'rgba(165,243,252,0.65)',
+            color: colors.textSub,
             textAlign: 'center',
             lineHeight: 21,
             maxWidth: 300,
@@ -1022,7 +1024,7 @@ function SlideView({ item, isActive }: { item: Slide; isActive: boolean }) {
         {item.bullets && (
           <View
             style={{
-              backgroundColor: 'rgba(8,22,48,0.7)',
+              backgroundColor: colors.card,
               borderRadius: 14,
               padding: 14,
               gap: 8,
@@ -1048,12 +1050,12 @@ function SlideView({ item, isActive }: { item: Slide; isActive: boolean }) {
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text
-                    style={{ color: '#E2E8F0', fontSize: 13, fontWeight: '600', lineHeight: 18 }}
+                    style={{ color: colors.cardText, fontSize: 13, fontWeight: '600', lineHeight: 18 }}
                   >
                     {b.text}
                   </Text>
                   {b.sub && (
-                    <Text style={{ color: 'rgba(165,243,252,0.45)', fontSize: 11, marginTop: 1 }}>
+                    <Text style={{ color: colors.cardTextMuted, fontSize: 11, marginTop: 1 }}>
                       {b.sub}
                     </Text>
                   )}
@@ -1070,6 +1072,7 @@ function SlideView({ item, isActive }: { item: Slide; isActive: boolean }) {
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export default function Onboarding() {
+  const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const [activeIndex, setActiveIndex] = useState(0);
   const flatListRef = useRef<FlatList>(null);
@@ -1135,26 +1138,15 @@ export default function Onboarding() {
   const currentSlide = SLIDES[activeIndex];
 
   return (
-    <View style={{ flex: 1, backgroundColor: BG }}>
-      <StatusBar style="light" />
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <StatusBar style={isDark ? 'light' : 'dark'} />
 
-      {/* Background image */}
-      <Image
-        source={{ uri: UNDERWATER_BG }}
-        style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
-        contentFit="cover"
-      />
-      {/* Dark overlay */}
-      <View
-        style={{
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: 'rgba(4,11,28,0.75)',
-        }}
-      />
+      {isDark ? (
+        <>
+          <Image source={UNDERWATER_BG} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} contentFit="cover" />
+          <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(4,11,28,0.75)' }} />
+        </>
+      ) : <CoralBackground />}
 
       {/* Glow accent behind mockup area */}
       <View
@@ -1182,12 +1174,12 @@ export default function Onboarding() {
           paddingHorizontal: 14,
           paddingVertical: 6,
           borderRadius: 20,
-          backgroundColor: 'rgba(45,212,191,0.12)',
+          backgroundColor: colors.card,
           borderWidth: 1,
           borderColor: 'rgba(45,212,191,0.25)',
         }}
       >
-        <Text style={{ color: 'rgba(165,243,252,0.7)', fontSize: 13, fontWeight: '700' }}>
+        <Text style={{ color: colors.cardText, fontSize: 13, fontWeight: '700' }}>
           Skip
         </Text>
       </TouchableOpacity>
@@ -1301,7 +1293,7 @@ export default function Onboarding() {
               activeOpacity={0.7}
               style={{ alignItems: 'center', paddingVertical: 6 }}
             >
-              <Text style={{ color: 'rgba(165,243,252,0.45)', fontSize: 13, fontWeight: '600' }}>
+              <Text style={{ color: colors.cardTextMuted, fontSize: 13, fontWeight: '600' }}>
                 Continue with free plan
               </Text>
             </TouchableOpacity>
@@ -1337,7 +1329,7 @@ export default function Onboarding() {
 
       {/* Slide counter */}
       <View style={{ position: 'absolute', bottom: insets.bottom + 120, right: 24 }}>
-        <Text style={{ color: 'rgba(165,243,252,0.25)', fontSize: 11, fontWeight: '700' }}>
+        <Text style={{ color: colors.cardTextMuted, fontSize: 11, fontWeight: '700' }}>
           {activeIndex + 1}/{SLIDES.length}
         </Text>
       </View>

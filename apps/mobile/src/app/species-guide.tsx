@@ -16,16 +16,17 @@ import { FRESHWATER_SPECIES, SALTWATER_SPECIES, type Species } from '@/data/spec
 import { useInAppPurchase } from '@/utils/iap';
 import BottomNavBar from '@/components/BottomNavBar';
 import RisingBubbles from '@/components/RisingBubbles';
+import CoralBackground from '@/components/CoralBackground';
+import { useTheme } from '@/utils/useTheme';
 
-const UNDERWATER_BG = `${process.env.EXPO_PUBLIC_APP_URL}/anything-uploads/67fc405a-0bd4-4a2a-b166-9ea82c079619.jpg`;
+const UNDERWATER_BG = require('../../assets/images/underwater-reef.jpg');
 const PRO_BADGE_URL =
   `${process.env.EXPO_PUBLIC_APP_URL}/anything-uploads/259f7140-6eba-462a-ac06-4668a8cd8a95.png`;
-const tealLight = '#2DD4BF';
-const cardBorder = 'rgba(45, 212, 191, 0.28)';
 
 const ALL = [...FRESHWATER_SPECIES, ...SALTWATER_SPECIES];
 
 function SpeciesGridCard({ item, onPress }: { item: Species; onPress: () => void }) {
+  const { isDark, colors } = useTheme();
   const isSalt = item.waterType === 'Saltwater';
   return (
     <TouchableOpacity
@@ -33,10 +34,10 @@ function SpeciesGridCard({ item, onPress }: { item: Species; onPress: () => void
       style={{
         width: '48.5%',
         marginBottom: 12,
-        backgroundColor: 'rgba(8,20,45,0.75)',
+        backgroundColor: colors.card,
         borderRadius: 16,
         borderWidth: 1,
-        borderColor: cardBorder,
+        borderColor: colors.cardBorder,
         overflow: 'hidden',
       }}
     >
@@ -72,7 +73,7 @@ function SpeciesGridCard({ item, onPress }: { item: Species; onPress: () => void
           }}
         >
           {isSalt ? <Waves size={9} color="#FFF" /> : <Droplets size={9} color="#FFF" />}
-          <Text style={{ fontSize: 9, fontWeight: '700', color: '#FFF' }}>
+          <Text style={{ fontSize: 9, fontWeight: '700', color: colors.cardText, }}>
             {isSalt ? 'SALT' : 'FRESH'}
           </Text>
         </View>
@@ -81,7 +82,7 @@ function SpeciesGridCard({ item, onPress }: { item: Species; onPress: () => void
       </View>
       <View style={{ padding: 10 }}>
         <Text
-          style={{ fontSize: 13, fontWeight: '800', color: '#FFF', lineHeight: 18 }}
+          style={{ fontSize: 13, fontWeight: '800', color: colors.cardText, lineHeight: 18 }}
           numberOfLines={1}
         >
           {item.name}
@@ -89,7 +90,7 @@ function SpeciesGridCard({ item, onPress }: { item: Species; onPress: () => void
         <Text
           style={{
             fontSize: 10,
-            color: 'rgba(165,243,252,0.6)',
+            color: colors.cardTextMuted,
             fontStyle: 'italic',
             marginTop: 1,
           }}
@@ -105,20 +106,20 @@ function SpeciesGridCard({ item, onPress }: { item: Species; onPress: () => void
             marginTop: 6,
           }}
         >
-          <Text style={{ fontSize: 10, color: 'rgba(255,255,255,0.45)' }}>
+          <Text style={{ fontSize: 10, color: colors.cardTextMuted, }}>
             {item.averageSize.weight}
           </Text>
           <View
             style={{
-              backgroundColor: 'rgba(255,255,255,0.1)',
+              backgroundColor: colors.inputBg,
               borderRadius: 999,
               paddingHorizontal: 6,
               paddingVertical: 2,
               borderWidth: 1,
-              borderColor: cardBorder,
+              borderColor: colors.cardBorder,
             }}
           >
-            <Text style={{ fontSize: 8, color: tealLight, fontWeight: '700' }}>
+            <Text style={{ fontSize: 8, color: colors.teal, fontWeight: '700' }}>
               {item.bestSeason[0]?.toUpperCase()}
             </Text>
           </View>
@@ -129,6 +130,7 @@ function SpeciesGridCard({ item, onPress }: { item: Species; onPress: () => void
 }
 
 function SpeciesRow({ item, onPress }: { item: Species; onPress: () => void }) {
+  const { isDark, colors } = useTheme();
   const isSalt = item.waterType === 'Saltwater';
   return (
     <TouchableOpacity
@@ -136,10 +138,10 @@ function SpeciesRow({ item, onPress }: { item: Species; onPress: () => void }) {
       style={{
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: 'rgba(8,20,45,0.68)',
+        backgroundColor: colors.card,
         borderRadius: 14,
         borderWidth: 1,
-        borderColor: cardBorder,
+        borderColor: colors.cardBorder,
         padding: 12,
         marginBottom: 10,
       }}
@@ -152,7 +154,7 @@ function SpeciesRow({ item, onPress }: { item: Species; onPress: () => void }) {
           overflow: 'hidden',
           marginRight: 14,
           borderWidth: 1,
-          borderColor: cardBorder,
+          borderColor: colors.cardBorder,
         }}
       >
         <Image
@@ -162,11 +164,11 @@ function SpeciesRow({ item, onPress }: { item: Species; onPress: () => void }) {
         />
       </View>
       <View style={{ flex: 1 }}>
-        <Text style={{ fontSize: 15, fontWeight: '800', color: '#FFF' }}>{item.name}</Text>
+        <Text style={{ fontSize: 15, fontWeight: '800', color: colors.cardText, }}>{item.name}</Text>
         <Text
           style={{
             fontSize: 11,
-            color: 'rgba(255,255,255,0.45)',
+            color: colors.cardTextMuted,
             fontStyle: 'italic',
             marginTop: 1,
           }}
@@ -200,20 +202,20 @@ function SpeciesRow({ item, onPress }: { item: Species; onPress: () => void }) {
               {item.waterType}
             </Text>
           </View>
-          <Text style={{ fontSize: 10, color: 'rgba(255,255,255,0.4)' }}>
+          <Text style={{ fontSize: 10, color: colors.cardTextMuted, }}>
             Avg: {item.averageSize.weight}
           </Text>
           <View
             style={{
-              backgroundColor: 'rgba(255,255,255,0.08)',
+              backgroundColor: colors.inputBg,
               borderRadius: 999,
               paddingHorizontal: 7,
               paddingVertical: 2,
               borderWidth: 1,
-              borderColor: cardBorder,
+              borderColor: colors.cardBorder,
             }}
           >
-            <Text style={{ fontSize: 9, fontWeight: '600', color: 'rgba(255,255,255,0.55)' }}>
+            <Text style={{ fontSize: 9, fontWeight: '600', color: colors.cardTextMuted, }}>
               {item.conservationStatus}
             </Text>
           </View>
@@ -225,6 +227,8 @@ function SpeciesRow({ item, onPress }: { item: Species; onPress: () => void }) {
 }
 
 export default function SpeciesGuideScreen() {
+  const { isDark, colors } = useTheme();
+  const tealLight = colors.teal;
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { isSubscribed } = useInAppPurchase();
@@ -243,16 +247,15 @@ export default function SpeciesGuideScreen() {
   });
 
   return (
-    <View style={styles.bg}>
-      <Image
-        source={{ uri: UNDERWATER_BG }}
-        style={StyleSheet.absoluteFill}
-        contentFit="cover"
-        cachePolicy="memory-disk"
-        pointerEvents="none"
-      />
-      <View style={[StyleSheet.absoluteFill, styles.overlay]} pointerEvents="none" />
-      <RisingBubbles />
+    <View style={[styles.bg, { backgroundColor: colors.bg }]}>
+      {isDark ? (
+        <>
+          <Image source={UNDERWATER_BG} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" pointerEvents="none" />
+          <View style={[StyleSheet.absoluteFill, styles.overlay]} pointerEvents="none" />
+          <RisingBubbles />
+        </>
+      ) : <CoralBackground />}
+
 
       {/* Header — no logo on premium screens */}
       <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 16, paddingBottom: 16 }}>
@@ -264,11 +267,11 @@ export default function SpeciesGuideScreen() {
             <View
               style={{
                 flexDirection: 'row',
-                backgroundColor: 'rgba(8,20,45,0.6)',
+                backgroundColor: colors.card,
                 borderRadius: 10,
                 padding: 3,
                 borderWidth: 1,
-                borderColor: cardBorder,
+                borderColor: colors.cardBorder,
               }}
             >
               <TouchableOpacity
@@ -276,7 +279,7 @@ export default function SpeciesGuideScreen() {
                 style={{
                   padding: 7,
                   borderRadius: 8,
-                  backgroundColor: viewMode === 'grid' ? 'rgba(45,212,191,0.25)' : 'transparent',
+                  backgroundColor: viewMode === 'grid' ? (isDark ? 'rgba(45,212,191,0.25)' : '#D7EFEB') : 'transparent',
                 }}
               >
                 <LayoutGrid
@@ -289,7 +292,7 @@ export default function SpeciesGuideScreen() {
                 style={{
                   padding: 7,
                   borderRadius: 8,
-                  backgroundColor: viewMode === 'list' ? 'rgba(45,212,191,0.25)' : 'transparent',
+                  backgroundColor: viewMode === 'list' ? (isDark ? 'rgba(45,212,191,0.25)' : '#D7EFEB') : 'transparent',
                 }}
               >
                 <List size={16} color={viewMode === 'list' ? tealLight : 'rgba(255,255,255,0.4)'} />
@@ -304,12 +307,12 @@ export default function SpeciesGuideScreen() {
             style={{
               flexDirection: 'row',
               alignItems: 'center',
-              backgroundColor: 'rgba(255,255,255,0.1)',
+              backgroundColor: colors.inputBg,
               borderRadius: 10,
               paddingHorizontal: 12,
               marginTop: 14,
               borderWidth: 1,
-              borderColor: cardBorder,
+              borderColor: colors.cardBorder,
             }}
           >
             <Search size={16} color={tealLight} />
@@ -317,10 +320,10 @@ export default function SpeciesGuideScreen() {
               value={search}
               onChangeText={setSearch}
               placeholder="Search species or bait..."
-              placeholderTextColor="rgba(255,255,255,0.35)"
+              placeholderTextColor={colors.textMuted}
               style={{
                 flex: 1,
-                color: '#FFFFFF',
+                color: colors.cardText,
                 paddingVertical: 10,
                 marginLeft: 8,
                 fontSize: 14,
@@ -337,11 +340,11 @@ export default function SpeciesGuideScreen() {
             flexDirection: 'row',
             marginHorizontal: 16,
             marginBottom: 14,
-            backgroundColor: 'rgba(8,20,45,0.5)',
+            backgroundColor: colors.card,
             borderRadius: 10,
             padding: 4,
             borderWidth: 1,
-            borderColor: cardBorder,
+            borderColor: colors.cardBorder,
           }}
         >
           {(['All', 'Freshwater', 'Saltwater'] as const).map((t) => (
@@ -352,17 +355,17 @@ export default function SpeciesGuideScreen() {
                 flex: 1,
                 paddingVertical: 8,
                 borderRadius: 8,
-                backgroundColor: tab === t ? 'rgba(45,212,191,0.22)' : 'transparent',
+                backgroundColor: tab === t ? (isDark ? 'rgba(45,212,191,0.22)' : '#D7EFEB') : 'transparent',
                 alignItems: 'center',
                 borderWidth: tab === t ? 1 : 0,
-                borderColor: cardBorder,
+                borderColor: colors.cardBorder,
               }}
             >
               <Text
                 style={{
                   fontSize: 12,
                   fontWeight: '700',
-                  color: tab === t ? tealLight : 'rgba(255,255,255,0.45)',
+                  color: tab === t ? tealLight : colors.cardTextMuted,
                 }}
               >
                 {t}
@@ -377,7 +380,7 @@ export default function SpeciesGuideScreen() {
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32 }}>
           <View
             style={{
-              backgroundColor: 'rgba(8,20,45,0.92)',
+              backgroundColor: colors.card,
               borderRadius: 24,
               padding: 32,
               alignItems: 'center',
@@ -402,7 +405,7 @@ export default function SpeciesGuideScreen() {
                 flexDirection: 'row',
                 alignItems: 'center',
                 gap: 7,
-                backgroundColor: 'rgba(245,158,11,0.18)',
+                backgroundColor: isDark ? 'rgba(245,158,11,0.18)' : '#FFF4D6',
                 borderRadius: 999,
                 paddingHorizontal: 16,
                 paddingVertical: 7,
@@ -439,7 +442,7 @@ export default function SpeciesGuideScreen() {
               style={{
                 fontSize: 14,
                 fontWeight: '700',
-                color: 'rgba(255,255,255,0.75)',
+                color: colors.cardText,
                 marginBottom: 12,
                 textAlign: 'center',
               }}
@@ -449,7 +452,7 @@ export default function SpeciesGuideScreen() {
             <Text
               style={{
                 fontSize: 13,
-                color: 'rgba(255,255,255,0.5)',
+                color: colors.cardTextMuted,
                 textAlign: 'center',
                 lineHeight: 20,
                 marginBottom: 24,
@@ -464,7 +467,7 @@ export default function SpeciesGuideScreen() {
                 flexDirection: 'row',
                 alignItems: 'center',
                 gap: 10,
-                backgroundColor: 'rgba(245,158,11,0.18)',
+                backgroundColor: isDark ? 'rgba(245,158,11,0.18)' : '#FFF4D6',
                 borderRadius: 999,
                 paddingHorizontal: 28,
                 paddingVertical: 14,
@@ -497,7 +500,7 @@ export default function SpeciesGuideScreen() {
           {filtered.length === 0 ? (
             <View style={{ alignItems: 'center', paddingTop: 40 }}>
               <BookOpen size={40} color="rgba(45,212,191,0.5)" />
-              <Text style={{ color: 'rgba(255,255,255,0.55)', fontSize: 15, marginTop: 12 }}>
+              <Text style={{ color: colors.cardTextMuted, fontSize: 15, marginTop: 12 }}>
                 No species found
               </Text>
             </View>
@@ -532,12 +535,4 @@ export default function SpeciesGuideScreen() {
 const styles = StyleSheet.create({
   bg: { flex: 1, backgroundColor: '#040B1C' },
   overlay: { backgroundColor: 'rgba(4, 11, 28, 0.52)' },
-  pageTitle: {
-    color: '#FFFFFF',
-    fontSize: 26,
-    fontWeight: '800',
-    textShadowColor: 'rgba(0,0,0,0.5)',
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 4,
-  },
 });

@@ -11,6 +11,7 @@ export interface AppSettings {
   location: boolean;
   backgroundTracking: boolean;
   lightMode: boolean;
+  automaticTheme: boolean;
   metricUnits: boolean;
   autoSave: boolean;
   // String pickers
@@ -27,6 +28,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   location: true,
   backgroundTracking: false,
   lightMode: false,
+  automaticTheme: false,
   metricUnits: false,
   autoSave: true,
   catchLogLayout: 'list',

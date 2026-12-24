@@ -7,17 +7,19 @@ import { Trophy, Lock, LogIn, UserPlus } from 'lucide-react-native';
 import { useInAppPurchase } from '@/utils/iap';
 import BottomNavBar from '@/components/BottomNavBar';
 import RisingBubbles from '@/components/RisingBubbles';
+import CoralBackground from '@/components/CoralBackground';
+import { useTheme } from '@/utils/useTheme';
 import { useAuth } from '@/utils/auth/useAuth';
 import { authFetch } from '@/utils/auth/getSession';
 import { ACHIEVEMENTS, getAchievementProgress } from '@/data/achievements';
 
-const UNDERWATER_BG = `${process.env.EXPO_PUBLIC_APP_URL}/anything-uploads/67fc405a-0bd4-4a2a-b166-9ea82c079619.jpg`;
+const UNDERWATER_BG = require('../../assets/images/underwater-reef.jpg');
 const PRO_BADGE_URL =
   `${process.env.EXPO_PUBLIC_APP_URL}/anything-uploads/259f7140-6eba-462a-ac06-4668a8cd8a95.png`;
-const tealLight = '#2DD4BF';
-const cardBorder = 'rgba(45, 212, 191, 0.28)';
-
 export default function AchievementsScreen() {
+  const { isDark, colors } = useTheme();
+  const tealLight = colors.teal;
+  const cardBorder = colors.cardBorder;
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { isSubscribed } = useInAppPurchase();
@@ -50,7 +52,7 @@ export default function AchievementsScreen() {
     <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32 }}>
       <View
         style={{
-          backgroundColor: 'rgba(8,20,45,0.85)',
+          backgroundColor: colors.card,
           borderRadius: 20,
           padding: 32,
           alignItems: 'center',
@@ -78,7 +80,7 @@ export default function AchievementsScreen() {
           style={{
             fontSize: 20,
             fontWeight: '800',
-            color: '#FFF',
+            color: colors.cardText,
             marginBottom: 8,
             textAlign: 'center',
           }}
@@ -88,7 +90,7 @@ export default function AchievementsScreen() {
         <Text
           style={{
             fontSize: 13,
-            color: 'rgba(255,255,255,0.5)',
+            color: colors.cardTextMuted,
             textAlign: 'center',
             lineHeight: 20,
             marginBottom: 24,
@@ -126,7 +128,7 @@ export default function AchievementsScreen() {
             flexDirection: 'row',
             alignItems: 'center',
             gap: 8,
-            backgroundColor: 'rgba(255,255,255,0.08)',
+            backgroundColor: colors.inputBg,
             borderRadius: 999,
             paddingHorizontal: 28,
             paddingVertical: 14,
@@ -144,22 +146,26 @@ export default function AchievementsScreen() {
   );
 
   return (
-    <View style={styles.bg}>
-      <Image
-        source={{ uri: UNDERWATER_BG }}
-        style={StyleSheet.absoluteFill}
-        contentFit="cover"
-        cachePolicy="memory-disk"
-        pointerEvents="none"
-      />
-      <View style={[StyleSheet.absoluteFill, styles.overlay]} pointerEvents="none" />
-      <RisingBubbles />
+    <View style={[styles.bg, { backgroundColor: colors.bg }]}>
+      {isDark ? (
+        <>
+          <Image
+            source={UNDERWATER_BG}
+            style={StyleSheet.absoluteFill}
+            contentFit="cover"
+            cachePolicy="memory-disk"
+            pointerEvents="none"
+          />
+          <View style={[StyleSheet.absoluteFill, styles.overlay]} pointerEvents="none" />
+          <RisingBubbles />
+        </>
+      ) : <CoralBackground />}
 
       {/* Header — no logo on premium screens */}
       <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 16, paddingBottom: 28 }}>
         {/* Title + PRO badge */}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          <Text style={styles.pageTitle}>Achievements</Text>
+          <Text style={[styles.pageTitle, { color: colors.text, textShadowColor: isDark ? 'rgba(0,0,0,0.5)' : 'transparent' }]}>Achievements</Text>
           {isSubscribed && (
             <View
               style={{
@@ -230,7 +236,7 @@ export default function AchievementsScreen() {
                 }}
               />
             </View>
-            <Text style={{ color: 'rgba(255,255,255,0.5)', fontSize: 11, marginTop: 6 }}>
+            <Text style={{ color: colors.cardTextMuted, fontSize: 11, marginTop: 6 }}>
               {Math.round((unlocked / ACHIEVEMENTS.length) * 100)}% complete
             </Text>
           </>
@@ -244,7 +250,7 @@ export default function AchievementsScreen() {
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32 }}>
           <View
             style={{
-              backgroundColor: 'rgba(8,20,45,0.92)',
+              backgroundColor: colors.card,
               borderRadius: 24,
               padding: 32,
               alignItems: 'center',
@@ -269,7 +275,8 @@ export default function AchievementsScreen() {
               style={{
                 fontSize: 22,
                 fontWeight: '900',
-                color: '#FCD34D',
+                color: isDark ? '#FCD34D' : '#8A5B00',
+                textShadowColor: isDark ? 'rgba(245,158,11,0.6)' : 'transparent',
                 textAlign: 'center',
                 letterSpacing: 0.5,
                 textShadowColor: 'rgba(245,158,11,0.6)',
@@ -284,7 +291,7 @@ export default function AchievementsScreen() {
               style={{
                 fontSize: 14,
                 fontWeight: '700',
-                color: 'rgba(255,255,255,0.75)',
+                color: colors.cardText,
                 marginBottom: 12,
                 textAlign: 'center',
               }}
@@ -294,7 +301,7 @@ export default function AchievementsScreen() {
             <Text
               style={{
                 fontSize: 13,
-                color: 'rgba(255,255,255,0.5)',
+                color: colors.cardTextMuted,
                 textAlign: 'center',
                 lineHeight: 20,
                 marginBottom: 24,
@@ -309,7 +316,7 @@ export default function AchievementsScreen() {
                 flexDirection: 'row',
                 alignItems: 'center',
                 gap: 10,
-                backgroundColor: 'rgba(245,158,11,0.18)',
+                backgroundColor: isDark ? 'rgba(245,158,11,0.18)' : '#FFF4D6',
                 borderRadius: 999,
                 paddingHorizontal: 28,
                 paddingVertical: 14,
@@ -328,7 +335,7 @@ export default function AchievementsScreen() {
                 contentFit="contain"
               />
               <Text
-                style={{ color: '#FCD34D', fontWeight: '900', fontSize: 15, letterSpacing: 0.3 }}
+                style={{ color: isDark ? '#FCD34D' : '#8A5B00', fontWeight: '900', fontSize: 15, letterSpacing: 0.3 }}
               >
                 Unlock Achievements
               </Text>
@@ -351,6 +358,7 @@ export default function AchievementsScreen() {
                 style={[
                   styles.card,
                   {
+                    backgroundColor: colors.card,
                     marginBottom: 10,
                     flexDirection: 'row',
                     alignItems: 'center',
@@ -363,7 +371,7 @@ export default function AchievementsScreen() {
                     width: 52,
                     height: 52,
                     borderRadius: 14,
-                    backgroundColor: done ? a.color + '25' : 'rgba(255,255,255,0.08)',
+                    backgroundColor: done ? a.color + '25' : colors.inputBg,
                     alignItems: 'center',
                     justifyContent: 'center',
                     marginRight: 14,
@@ -374,7 +382,7 @@ export default function AchievementsScreen() {
                   {done ? (
                     <Text style={{ fontSize: 26 }}>{a.emoji}</Text>
                   ) : (
-                    <Lock size={22} color="rgba(255,255,255,0.3)" />
+                    <Lock size={22} color={colors.textMuted} />
                   )}
                 </View>
                 <View style={{ flex: 1 }}>
@@ -389,7 +397,7 @@ export default function AchievementsScreen() {
                       style={{
                         fontSize: 14,
                         fontWeight: '800',
-                        color: done ? '#FFF' : 'rgba(255,255,255,0.4)',
+                        color: done ? colors.cardText : colors.textMuted,
                       }}
                     >
                       {a.title}
@@ -411,13 +419,13 @@ export default function AchievementsScreen() {
                       </View>
                     )}
                   </View>
-                  <Text style={{ fontSize: 12, color: 'rgba(255,255,255,0.45)', marginTop: 2 }}>
+                  <Text style={{ fontSize: 12, color: colors.cardTextMuted, marginTop: 2 }}>
                     {a.description}
                   </Text>
                   <View
                     style={{
                       height: 4,
-                      backgroundColor: 'rgba(255,255,255,0.1)',
+                      backgroundColor: colors.inputBg,
                       borderRadius: 2,
                       marginTop: 8,
                       overflow: 'hidden',
@@ -427,12 +435,12 @@ export default function AchievementsScreen() {
                       style={{
                         height: '100%',
                         width: `${pct * 100}%`,
-                        backgroundColor: done ? a.color : 'rgba(255,255,255,0.25)',
+                        backgroundColor: done ? a.color : colors.cardBorder,
                         borderRadius: 2,
                       }}
                     />
                   </View>
-                  <Text style={{ fontSize: 10, color: 'rgba(255,255,255,0.35)', marginTop: 3 }}>
+                  <Text style={{ fontSize: 10, color: colors.cardTextMuted, marginTop: 3 }}>
                     {a.metric === 'weight'
                       ? `${current.toFixed(1)} / ${a.requirement} lbs`
                       : `${Math.min(current, a.requirement)} / ${a.requirement}`}

@@ -108,6 +108,35 @@ jest.mock('@/components/StripeUpgradeWebView', () => ({
   default: () => null,
 }));
 
+jest.mock('@/components/CoralBackground', () => ({
+  __esModule: true,
+  default: () => null,
+}));
+
+jest.mock('@/utils/useTheme', () => ({
+  useTheme: () => ({
+    isDark: true,
+    colors: {
+      bg: '#040B1C',
+      card: 'rgba(8,20,45,0.68)',
+      cardBorder: 'rgba(45,212,191,0.28)',
+      text: '#FFFFFF',
+      cardText: '#FFFFFF',
+      cardTextMuted: 'rgba(255,255,255,0.5)',
+      textSub: 'rgba(165,243,252,0.8)',
+      textMuted: 'rgba(255,255,255,0.45)',
+      teal: '#2DD4BF',
+      overlay: 'rgba(4,11,28,0.52)',
+      inputBg: 'rgba(8,20,45,0.65)',
+      filterChip: 'rgba(255,255,255,0.06)',
+      filterChipActive: 'rgba(45,212,191,0.18)',
+      switchTrackOff: 'rgba(255,255,255,0.15)',
+      headerBg: 'rgba(4,11,28,0.9)',
+      shadow: '#000',
+    },
+  }),
+}));
+
 import PaywallScreen from '../../app/paywall';
 import UpgradeSheet from '../../components/UpgradeSheet';
 
@@ -223,6 +252,43 @@ describe('restore purchases without available plans', () => {
     expect(mockRestorePurchases).toHaveBeenCalledTimes(1);
     expect(onSuccess).toHaveBeenCalledTimes(1);
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows Restore Unavailable instead of Nothing to Restore on billing configuration errors', async () => {
+    mockRestorePurchases.mockResolvedValue({ success: false, error: 'not_configured' });
+    const renderer = await renderWithUnavailablePlans(<PaywallScreen />);
+    const restoreButton = findRestoreButton(renderer);
+
+    await act(async () => {
+      await restoreButton.props.onPress();
+    });
+
+    expect(mockAlert).toHaveBeenCalledWith(
+      'Restore Unavailable',
+      expect.stringContaining('Could not connect')
+    );
+    expect(mockRouterBack).not.toHaveBeenCalled();
+  });
+
+  it('shows Nothing to Restore only when restore completes with no active purchase', async () => {
+    mockRestorePurchases.mockResolvedValue({ success: false });
+    const onClose = jest.fn();
+    const onSuccess = jest.fn();
+    const renderer = await renderWithUnavailablePlans(
+      <UpgradeSheet visible onClose={onClose} onSuccess={onSuccess} />
+    );
+    const restoreButton = findRestoreButton(renderer);
+
+    await act(async () => {
+      await restoreButton.props.onPress();
+    });
+
+    expect(mockAlert).toHaveBeenCalledWith(
+      'Nothing to Restore',
+      'No previous purchase found for this account.'
+    );
+    expect(onSuccess).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
   });
 });
 

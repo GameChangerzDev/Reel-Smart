@@ -115,6 +115,50 @@ function validateEasAndroidApplicationIds(
   }
 }
 
+function validateProductionAppUrl(rawUrl) {
+  if (typeof rawUrl !== 'string' || rawUrl.trim().length === 0) {
+    throw new Error('EXPO_PUBLIC_APP_URL is not configured.');
+  }
+
+  let parsed;
+  try {
+    parsed = new URL(rawUrl.trim());
+  } catch {
+    throw new Error('EXPO_PUBLIC_APP_URL must be a valid https:// URL.');
+  }
+
+  if (parsed.protocol !== 'https:') {
+    throw new Error('EXPO_PUBLIC_APP_URL must use https:// for production builds.');
+  }
+
+  const host = parsed.hostname.toLowerCase();
+  if (
+    host === 'localhost' ||
+    host === '127.0.0.1' ||
+    host.endsWith('.replit.dev') ||
+    host.endsWith('.repl.co')
+  ) {
+    throw new Error('EXPO_PUBLIC_APP_URL must not point to a local or development host for production builds.');
+  }
+
+  return parsed.origin;
+}
+
+function validateProductionPlayStoreApiKey(rawKey) {
+  if (typeof rawKey !== 'string' || rawKey.trim().length === 0) {
+    throw new Error('EXPO_PUBLIC_REVENUE_CAT_PLAY_STORE_API_KEY is not configured.');
+  }
+
+  const trimmed = rawKey.trim();
+  if (!trimmed.startsWith('goog_') || trimmed.length <= 'goog_'.length) {
+    throw new Error(
+      'EXPO_PUBLIC_REVENUE_CAT_PLAY_STORE_API_KEY must be a Google Play RevenueCat API key (starting with "goog_").',
+    );
+  }
+
+  return true;
+}
+
 function main() {
   if (process.env.EAS_BUILD_PLATFORM === 'ios') {
     console.log('Skipping Android-only configuration checks for iOS.');
@@ -200,12 +244,37 @@ function main() {
     return;
   }
 
+  let productionAppOrigin;
+  let productionPlayKeyConfigured = false;
+  if (appVariant !== 'development' && !selectedProfileIsDevelopment) {
+    try {
+      productionAppOrigin = validateProductionAppUrl(process.env.EXPO_PUBLIC_APP_URL);
+      productionPlayKeyConfigured = validateProductionPlayStoreApiKey(
+        process.env.EXPO_PUBLIC_REVENUE_CAT_PLAY_STORE_API_KEY,
+      );
+    } catch (error) {
+      console.error(`Android build configuration check failed: ${error.message}`);
+      process.exitCode = 1;
+      return;
+    }
+  }
+
   console.log(`Android package: ${androidPackage}`);
   console.log('Google Maps API key: configured (value hidden)');
+  if (productionAppOrigin) {
+    console.log(`App API URL: ${productionAppOrigin}`);
+  }
+  if (productionPlayKeyConfigured) {
+    console.log('RevenueCat Play Store API key: configured (value hidden)');
+  }
 }
 
 if (require.main === module) {
   main();
 }
 
-module.exports = { validateEasAndroidApplicationIds };
+module.exports = {
+  validateEasAndroidApplicationIds,
+  validateProductionAppUrl,
+  validateProductionPlayStoreApiKey,
+};

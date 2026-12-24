@@ -12,15 +12,17 @@ import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { useAuth } from '@/utils/auth/useAuth';
 import { AuthModal } from '@/utils/auth/useAuthModal';
 import FirebaseAuthModal from '@/components/FirebaseAuthModal';
+import CrestTransitionOverlay from '@/components/CrestTransitionOverlay';
 import { identifyRevenueCatUser, useInAppPurchase } from '@/utils/iap';
 import { useInAppPurchaseStore } from '@/utils/iap';
-// Import removed: startBackgroundLocationTracking is now only used in Settings
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Platform, View } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { useTheme } from '@/utils/useTheme';
 // Metro currently replaces Google Mobile Ads with UI stubs on native builds.
 // Do not initialize its consent/SDK module during app startup: the Play Store
 // build crashes in initAds before the root screen renders.
@@ -51,10 +53,12 @@ const queryClient = new QueryClient({
 });
 
 export default function RootLayout() {
+  const { isDark } = useTheme();
   const { initiate, isReady, auth } = useAuth();
   const { initiate: initiateIAP } = useInAppPurchase();
   const { setIsSubscribed } = useInAppPurchaseStore();
   const [timedOut, setTimedOut] = useState(false);
+  const launchStarted = useRef(false);
 
   useEffect(() => {
     initiate();
@@ -94,11 +98,15 @@ export default function RootLayout() {
       .catch(() => {});
   }, [auth?.user?.email]);
 
-  // ── Background GPS tracking removed ─────────────────────────────────────
-  // Background location permission is now requested only when the user
-  // explicitly enables "Background GPS Tracking" in Settings (App Store
-  // Guideline 5.1.5 compliance — sensitive permissions must be requested
-  // in response to a clear user action, not automatically on launch).
+  // ── Android background GPS is no longer supported ────────────────────────
+  // Stop a task left active by an older installation after upgrading to a
+  // build that no longer requests Android background-location permission.
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    import('@/utils/useLocation')
+      .then(({ stopBackgroundLocationTracking }) => stopBackgroundLocationTracking())
+      .catch((e) => console.warn('[BackgroundLocation] Android cleanup failed:', e));
+  }, []);
 
   useEffect(() => {
     const timeout = setTimeout(() => setTimedOut(true), SPLASH_TIMEOUT_MS);
@@ -106,17 +114,16 @@ export default function RootLayout() {
   }, []);
 
   useEffect(() => {
-    if (isReady || timedOut) {
-      console.info(
-        `[Startup] RootLayout gate cleared (isReady=${isReady}, timedOut=${timedOut}, hasUser=${Boolean(auth?.user?.id)})`
-      );
-      // Swallow any native splash errors — a failure to hide the splash screen
-      // must never crash the app. On iOS a rejected Promise from a native module
-      // can propagate as an unhandled exception and trigger SIGABRT.
-      SplashScreen.hideAsync().catch((e) => {
-        console.warn('[Splash] hideAsync error (non-fatal):', e);
-      });
-    }
+    if ((!isReady && !timedOut) || launchStarted.current) return;
+
+    launchStarted.current = true;
+    console.info(
+      `[Startup] RootLayout gate cleared (isReady=${isReady}, timedOut=${timedOut}, hasUser=${Boolean(auth?.user?.id)})`
+    );
+    // Keep the native splash and JS overlay on the same navy background.
+    SplashScreen.hideAsync().catch((e) => {
+      console.warn('[Splash] hideAsync error (non-fatal):', e);
+    });
   }, [isReady, timedOut, auth?.user?.id]);
 
   if (!isReady && !timedOut) {
@@ -138,6 +145,7 @@ export default function RootLayout() {
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>
         <GestureHandlerRootView style={{ flex: 1 }}>
+          <StatusBar style={isDark ? 'light' : 'dark'} />
           <Stack
             screenOptions={{
               headerShown: false,
@@ -232,6 +240,7 @@ export default function RootLayout() {
           {/* Native apps use the Firebase email-code modal. Expo web uses the
               shared sign-in page inside an iframe. */}
           {Platform.OS === 'web' ? <AuthModal /> : <FirebaseAuthModal />}
+          <CrestTransitionOverlay kind="launch" />
         </GestureHandlerRootView>
       </QueryClientProvider>
     </ErrorBoundary>

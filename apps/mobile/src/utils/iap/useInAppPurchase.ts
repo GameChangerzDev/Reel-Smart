@@ -594,9 +594,22 @@ export async function initiatePurchases({
           // that crashes the app silently on New Architecture.
           if (!customerInfo) return;
           if (_isIdentifying) return;
-          const hasActive = Object.keys(customerInfo.entitlements.active).length > 0;
+          const listenerIdentityVersion = _customerIdentityVersion;
+          const hasActive = Object.keys(customerInfo.entitlements?.active ?? {}).length > 0;
           console.info(`[IAP] customerInfo update — hasActive=${hasActive}`);
-          setIsSubscribed(hasActive);
+          if (hasActive) {
+            setSubscriptionForCurrentCustomer(listenerIdentityVersion, setIsSubscribed, true);
+          } else {
+            // Confirm with the server before revoking access so a stale or empty
+            // RevenueCat SDK update does not clobber a server-confirmed entitlement.
+            fetchSubscriptionStatus(setIsSubscribed)
+              .then((serverHasAccess) => {
+                if (serverHasAccess === undefined) {
+                  setSubscriptionForCurrentCustomer(listenerIdentityVersion, setIsSubscribed, false);
+                }
+              })
+              .catch(() => {});
+          }
         });
       }
 
@@ -691,12 +704,23 @@ export async function executePurchase({
   }
 }
 
-export async function executeRestore(setIsSubscribed: (v: boolean) => void) {
+export type RestoreResult = {
+  success: boolean;
+  customerInfo?: any;
+  error?: 'not_configured' | 'restore_failed';
+};
+
+export async function executeRestore(
+  setIsSubscribed: (v: boolean) => void
+): Promise<RestoreResult> {
   const identityVersion = _customerIdentityVersion;
   const setForCurrentCustomer = (value: boolean) =>
     setSubscriptionForCurrentCustomer(identityVersion, setIsSubscribed, value);
 
   try {
+    if (typeof Purchases.invalidateCustomerInfoCache === 'function') {
+      await Purchases.invalidateCustomerInfoCache().catch(() => {});
+    }
     const restoredInfo = await Purchases.restorePurchases();
     if (identityVersion !== _customerIdentityVersion) {
       return { success: false };
@@ -716,9 +740,18 @@ export async function executeRestore(setIsSubscribed: (v: boolean) => void) {
       success: accessConfirmed,
       customerInfo: restoredInfo,
     };
-  } catch (error) {
+  } catch (error: any) {
     console.error('Failed to restore purchases:', error);
-    return { success: false };
+    const errorCode = Number(error?.code);
+    const errorMessage = String(error?.message ?? '');
+    const isNotConfigured =
+      errorCode === 28 ||
+      /not configured|singleton/i.test(errorMessage) ||
+      (!_isConfigured && !getRevenueCatAPIKey());
+    return {
+      success: false,
+      error: isNotConfigured ? 'not_configured' : 'restore_failed',
+    };
   }
 }
 
