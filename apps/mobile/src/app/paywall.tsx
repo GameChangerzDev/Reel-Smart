@@ -9,6 +9,7 @@ import {
   ActivityIndicator,
   Alert,
   Platform,
+  BackHandler,
 } from 'react-native';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -19,14 +20,11 @@ import {
   CalendarDays,
   Waves,
   Map,
-  Zap,
-  BookOpen,
-  Trophy,
-  Fish,
-  RefreshCw,
   Star,
   CreditCard,
+  RefreshCw,
   Wifi,
+  X,
 } from 'lucide-react-native';
 import { useInAppPurchase } from '@/utils/iap';
 import { useInAppPurchaseStore } from '@/utils/iap/store';
@@ -37,6 +35,15 @@ import {
 import { useAuthStore } from '@/utils/auth/store';
 import StripeUpgradeWebView from '@/components/StripeUpgradeWebView';
 import CoralBackground from '@/components/CoralBackground';
+import PaywallLegal from '@/components/PaywallLegal';
+import {
+  annualPerMonth,
+  annualSavingsPercent,
+  chargeSummary,
+  resolvePlan,
+  usePaywallImpression,
+  useTrialLabels,
+} from '@/utils/paywall';
 import { useTheme } from '@/utils/useTheme';
 
 const UNDERWATER_BG = require('../../assets/images/underwater-reef.jpg');
@@ -74,71 +81,10 @@ const PRO_FEATURES = [
     title: 'GPS Fishing Map',
     desc: 'Plot every catch with precise GPS coordinates',
   },
-  {
-    icon: Zap,
-    color: '#FCD34D',
-    bg: 'rgba(120,53,15,0.25)',
-    title: 'Solunar Feed Times',
-    desc: 'Major & minor feeding windows for peak action',
-  },
-  {
-    icon: BookOpen,
-    color: '#A78BFA',
-    bg: 'rgba(76,29,149,0.25)',
-    title: 'U.S. State Regulations',
-    desc: 'Links to official state agency rules',
-  },
-  {
-    icon: Trophy,
-    color: '#F87171',
-    bg: 'rgba(127,29,29,0.25)',
-    title: 'Achievements & Badges',
-    desc: 'Track milestones and unlock fishing achievements',
-  },
-  {
-    icon: Fish,
-    color: '#2DD4BF',
-    bg: 'rgba(13,148,136,0.25)',
-    title: 'Unlimited Catch History',
-    desc: 'Save and sync all your catches across devices',
-  },
 ];
 
 const PRO_BADGE_URL =
   `${process.env.EXPO_PUBLIC_APP_URL}/anything-uploads/259f7140-6eba-462a-ac06-4668a8cd8a95.png`;
-
-/** Find the annual package — RevenueCat sets packageType='ANNUAL' or the product ID contains 'annual' */
-function findAnnualPkg(packages: any[]) {
-  return (
-    packages.find(
-      (p) => p.packageType === 'ANNUAL' || p.product?.identifier?.toLowerCase().includes('annual')
-    ) ?? null
-  );
-}
-
-/** Find the monthly package */
-function findMonthlyPkg(packages: any[]) {
-  return (
-    packages.find(
-      (p) => p.packageType === 'MONTHLY' || p.product?.identifier?.toLowerCase().includes('monthly')
-    ) ?? null
-  );
-}
-
-/** Derive a per-month string from an annual price string */
-function annualPerMonth(priceString: string, priceAmountMicros: number | undefined): string {
-  try {
-    if (priceAmountMicros) {
-      const monthly = priceAmountMicros / 1_000_000 / 12;
-      return `$${monthly.toFixed(2)}/mo`;
-    }
-    const num = parseFloat(priceString.replace(/[^0-9.]/g, ''));
-    if (!isNaN(num)) return `$${(num / 12).toFixed(2)}/mo`;
-  } catch {
-    /* ignore */
-  }
-  return '';
-}
 
 export default function PaywallScreen() {
   const { colors, isDark } = useTheme();
@@ -197,11 +143,29 @@ export default function PaywallScreen() {
     ]).start();
   }, [fadeAnim, slideAnim]);
 
+  // Onboarding replaces itself with this screen, so there may be nothing to go
+  // back to. Leaving happens once, even when two callers ask.
+  const hasLeft = useRef(false);
+  const leave = useCallback(() => {
+    if (hasLeft.current) return;
+    hasLeft.current = true;
+    if (router.canGoBack()) router.back();
+    else router.replace('/home' as any);
+  }, [router]);
+
   useEffect(() => {
-    if (isSubscribed) {
-      router.back();
-    }
-  }, [isSubscribed, router]);
+    if (isSubscribed) leave();
+  }, [isSubscribed, leave]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (router.canGoBack()) return false;
+      leave();
+      return true;
+    });
+    return () => subscription.remove();
+  }, [router, leave]);
 
   // ── Offerings state machine ───────────────────────────────────────────────
   // Read offerings directly from the store so that if they arrive via the
@@ -279,12 +243,12 @@ export default function PaywallScreen() {
     const handleMessage = (event: MessageEvent) => {
       if (event.data?.type === 'PURCHASE_SUCCESS') {
         setIsSubscribed(true);
-        router.back();
+        leave();
       }
     };
     window.addEventListener('message', handleMessage);
     return () => window.removeEventListener('message', handleMessage);
-  }, [setIsSubscribed, router]);
+  }, [setIsSubscribed, leave]);
 
   const retryOfferings = useCallback(async () => {
     setIsRetrying(true);
@@ -306,6 +270,18 @@ export default function PaywallScreen() {
     }
   }, [reloadOfferings]);
 
+  const packages = getAvailableSubscriptions();
+  const { annualPkg, monthlyPkg, plan, selectedPkg } = resolvePlan(packages, selectedPlan);
+  // Offerings with neither a monthly nor an annual package can't be sold here.
+  const planState = offeringsState === 'ready' && !plan ? 'error' : offeringsState;
+  const trials = useTrialLabels(packages, true, auth?.user?.id);
+  const selectedTrial = trials[selectedPkg?.product?.identifier];
+  usePaywallImpression(
+    'reelsmart_paywall',
+    !isSubscribed && Platform.OS !== 'web',
+    planState === 'ready' && packages.length > 0
+  );
+
   if (Platform.OS === 'web') {
     const pricingURL = `${process.env.EXPO_PUBLIC_APP_URL}/pricing`;
     return (
@@ -326,26 +302,14 @@ export default function PaywallScreen() {
     );
   }
 
-  const packages = getAvailableSubscriptions();
-  const annualPkg = findAnnualPkg(packages);
-  const monthlyPkg = findMonthlyPkg(packages);
-
-  // Whichever plan is selected, resolve the package to purchase
-  const selectedPkg =
-    selectedPlan === 'annual'
-      ? (annualPkg ?? monthlyPkg ?? packages[0] ?? null)
-      : (monthlyPkg ?? packages[0] ?? null);
-
   const annualPrice = annualPkg?.product?.priceString ?? null;
   const monthlyPrice = monthlyPkg?.product?.priceString ?? null;
-  const annualPerMonthStr = annualPkg
-    ? annualPerMonth(
-        annualPkg.product?.priceString ?? '',
-        annualPkg.product?.price !== undefined
-          ? Math.round(annualPkg.product.price * 1_000_000)
-          : undefined
-      )
-    : '';
+  const annualPerMonthStr = annualPkg ? annualPerMonth(annualPkg) : '';
+  const savings = annualSavingsPercent(annualPkg, monthlyPkg);
+  const chargeLine =
+    planState === 'ready' && plan
+      ? chargeSummary(selectedPkg.product.priceString, plan, selectedTrial)
+      : '';
 
   const handlePurchase = async () => {
     if (!selectedPkg) {
@@ -361,7 +325,7 @@ export default function PaywallScreen() {
     }
     const result = await purchasePackage({ pkg: selectedPkg });
     if (result?.success) {
-      router.back();
+      leave();
     } else if (result?.pending) {
       Alert.alert(
         'Purchase Processing',
@@ -381,7 +345,7 @@ export default function PaywallScreen() {
     const result = await restorePurchases();
     if (result?.success) {
       Alert.alert('Restored!', 'Your Pro subscription has been restored.');
-      router.back();
+      leave();
     } else if (result?.error) {
       Alert.alert(
         'Restore Unavailable',
@@ -394,22 +358,22 @@ export default function PaywallScreen() {
     }
   };
 
-  const ctaDisabled = isPurchasing || !isReady || offeringsState !== 'ready';
+  const ctaDisabled = isPurchasing || !isReady || planState !== 'ready';
 
   // CTA label — actual billed amount is the primary figure
   const ctaLabel = (() => {
-    if (offeringsState !== 'ready') return 'Go Pro';
-    if (selectedPlan === 'annual') {
-      // Show the actual charge — the annual total — as the primary figure
-      return `Start Annual Plan — ${annualPrice ?? '...'}/year`;
-    }
-    return `Start Monthly Plan — ${monthlyPrice ?? '...'}/month`;
+    if (planState !== 'ready') return 'Go Pro';
+    if (selectedTrial) return `Start ${selectedTrial}`;
+    // The billed amount is the primary figure
+    return plan === 'annual'
+      ? `Start Annual Plan — ${annualPrice}/year`
+      : `Start Monthly Plan — ${monthlyPrice}/month`;
   })();
 
   // ── Plan section — three states ───────────────────────────────────────────
   const renderPlanSection = () => {
     // Loading: SDK ready, offerings still coming in from Play Billing
-    if (offeringsState === 'loading' || !isReady) {
+    if (planState === 'loading' || (!isReady && planState !== 'error')) {
       return (
         <View style={[styles.priceCard, { backgroundColor: colors.card, borderColor: colors.cardBorder, alignItems: 'center', gap: 16, paddingVertical: 28 }]}>
           <ActivityIndicator color="#2DD4BF" size="large" />
@@ -450,7 +414,7 @@ export default function PaywallScreen() {
     }
 
     // Error: timed out waiting for offerings
-    if (offeringsState === 'error') {
+    if (planState === 'error') {
       return (
         <View style={[styles.priceCard, { backgroundColor: colors.card, borderColor: colors.cardBorder, alignItems: 'center', gap: 14 }]}>
           <Text
@@ -518,31 +482,32 @@ export default function PaywallScreen() {
               </View>
             </TouchableOpacity>
           )}
+
+          {Platform.OS !== 'android' && (
+            <TouchableOpacity onPress={leave} style={{ paddingVertical: 10, paddingHorizontal: 16 }}>
+              <Text style={{ color: colors.cardText, fontSize: 14, fontWeight: '700' }}>Not now</Text>
+            </TouchableOpacity>
+          )}
         </View>
       );
     }
 
-    // Ready: show both plan cards
+    // Ready: show the plan cards
     return (
       <View style={{ gap: 10 }}>
-        {/* Annual plan card */}
+        {annualPkg ? (
         <TouchableOpacity
           onPress={() => setSelectedPlan('annual')}
           activeOpacity={0.85}
-          style={[styles.planCard, selectedPlan === 'annual' && styles.planCardSelected, { backgroundColor: colors.card, borderColor: selectedPlan === 'annual' ? '#C88B12' : colors.cardBorder }]}
+          style={[styles.planCard, plan === 'annual' && styles.planCardSelected, { backgroundColor: colors.card, borderColor: plan === 'annual' ? '#C88B12' : colors.cardBorder }]}
         >
-          {/* Left badge — MOST POPULAR */}
-          <View style={styles.mostPopularBadge}>
-            <Text style={styles.mostPopularText}>🔥 MOST POPULAR</Text>
-          </View>
-          {/* Right badge — BEST VALUE */}
           <View style={styles.bestValueBadge}>
-            <Star size={10} color="#F59E0B" fill="#F59E0B" />
-            <Text style={styles.bestValueText}>BEST VALUE</Text>
+            <Star size={10} color="#fff" fill="#fff" />
+            <Text style={styles.bestValueText}>{savings ? `SAVE ${savings}%` : 'BEST VALUE'}</Text>
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <View style={[styles.radioDot, selectedPlan === 'annual' && styles.radioDotSelected]}>
-              {selectedPlan === 'annual' && <View style={styles.radioDotInner} />}
+            <View style={[styles.radioDot, plan === 'annual' && styles.radioDotSelected]}>
+              {plan === 'annual' && <View style={styles.radioDotInner} />}
             </View>
             <View style={{ flex: 1 }}>
               <Text style={[styles.planName, { color: colors.cardText }]}>Annual Plan</Text>
@@ -555,21 +520,22 @@ export default function PaywallScreen() {
               <Text style={[styles.billedPeriodLabel, { color: colors.cardTextMuted }]}>billed once per year</Text>
               {/* Per-month breakdown — smaller secondary context */}
               {annualPerMonthStr ? (
-                <Text style={[styles.perMonthContext, { color: colors.cardTextMuted }]}>{annualPerMonthStr} equivalent</Text>
+                <Text style={[styles.perMonthContext, { color: colors.cardText }]}>{annualPerMonthStr} equivalent</Text>
               ) : null}
             </View>
           </View>
         </TouchableOpacity>
+        ) : null}
 
-        {/* Monthly plan card */}
+        {monthlyPkg ? (
         <TouchableOpacity
           onPress={() => setSelectedPlan('monthly')}
           activeOpacity={0.85}
-          style={[styles.planCard, selectedPlan === 'monthly' && styles.planCardSelected, { backgroundColor: colors.card, borderColor: selectedPlan === 'monthly' ? '#C88B12' : colors.cardBorder }]}
+          style={[styles.planCard, plan === 'monthly' && styles.planCardSelected, { backgroundColor: colors.card, borderColor: plan === 'monthly' ? '#C88B12' : colors.cardBorder }]}
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <View style={[styles.radioDot, selectedPlan === 'monthly' && styles.radioDotSelected]}>
-              {selectedPlan === 'monthly' && <View style={styles.radioDotInner} />}
+            <View style={[styles.radioDot, plan === 'monthly' && styles.radioDotSelected]}>
+              {plan === 'monthly' && <View style={styles.radioDotInner} />}
             </View>
             <View style={{ flex: 1 }}>
               <Text style={[styles.planName, { color: colors.cardText }]}>Monthly Plan</Text>
@@ -582,6 +548,7 @@ export default function PaywallScreen() {
             </View>
           </View>
         </TouchableOpacity>
+        ) : null}
       </View>
     );
   };
@@ -605,68 +572,20 @@ export default function PaywallScreen() {
             opacity: fadeAnim,
             transform: [{ translateY: slideAnim }],
             alignItems: 'center',
-            paddingTop: insets.top + 56,
-            paddingHorizontal: 24,
-            paddingBottom: 28,
+            paddingTop: insets.top + 16,
+            paddingHorizontal: 60,
+            paddingBottom: 14,
           }}
         >
-          {/* PRO badge — replaces the main logo on upgrade screens */}
-          <Image
-            source={{ uri: PRO_BADGE_URL }}
-            style={{ width: 96, height: 96, marginBottom: 16 }}
-            contentFit="contain"
-          />
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 8,
-              backgroundColor: 'rgba(245,158,11,0.15)',
-              borderRadius: 999,
-              paddingHorizontal: 18,
-              paddingVertical: 8,
-              borderWidth: 1.5,
-              borderColor: 'rgba(245,158,11,0.65)',
-              marginBottom: 14,
-              shadowColor: '#F59E0B',
-              shadowOffset: { width: 0, height: 0 },
-              shadowOpacity: 0.6,
-              shadowRadius: 16,
-              elevation: 10,
-            }}
-          >
+          <View style={styles.heroPill}>
             <Image
               source={{ uri: PRO_BADGE_URL }}
-              style={{ width: 20, height: 20 }}
+              style={{ width: 24, height: 24 }}
               contentFit="contain"
             />
             <Text style={styles.heroTitle}>Reel-Smart Pro</Text>
           </View>
-          <Text style={[styles.heroSub, { color: colors.textSub }]}>
-            Unlock the full fishing experience and catch more, every trip.
-          </Text>
-
-          {/* Account sync badge */}
-          {auth?.user?.email ? (
-            <View
-              style={{
-                marginTop: 12,
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 8,
-                backgroundColor: 'rgba(45,212,191,0.1)',
-                borderRadius: 999,
-                paddingHorizontal: 14,
-                paddingVertical: 6,
-                borderWidth: 1,
-                borderColor: 'rgba(45,212,191,0.3)',
-              }}
-            >
-              <Text style={{ color: '#2DD4BF', fontSize: 12, fontWeight: '700' }}>
-                🎣 {auth.user.email}
-              </Text>
-            </View>
-          ) : null}
+          <Text style={[styles.heroSub, { color: colors.textSub }]}>Catch more, every trip.</Text>
         </Animated.View>
 
         {/* Features */}
@@ -675,7 +594,7 @@ export default function PaywallScreen() {
             opacity: fadeAnim,
             transform: [{ translateY: slideAnim }],
             marginHorizontal: 16,
-            marginBottom: 20,
+            marginBottom: 18,
           }}
         >
           <View style={[styles.featureCard, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
@@ -704,7 +623,7 @@ export default function PaywallScreen() {
         </Animated.View>
 
         {/* Plan selector — or error/retry state */}
-        <Animated.View style={{ opacity: fadeAnim, marginHorizontal: 16, marginBottom: 16 }}>
+        <Animated.View style={{ opacity: fadeAnim, marginHorizontal: 16, marginBottom: 12 }}>
           {renderPlanSection()}
         </Animated.View>
 
@@ -730,8 +649,12 @@ export default function PaywallScreen() {
             )}
           </TouchableOpacity>
 
+          {chargeLine ? (
+            <Text style={[styles.chargeLine, { color: colors.textSub }]}>{chargeLine}</Text>
+          ) : null}
+
           {/* Pay with Card — secondary option for Android when Play works */}
-          {Platform.OS === 'android' && offeringsState === 'ready' && (
+          {Platform.OS === 'android' && planState === 'ready' && (
             <TouchableOpacity
               onPress={() => setShowStripeSheet(true)}
               style={{
@@ -763,13 +686,27 @@ export default function PaywallScreen() {
             <Text style={[styles.restoreText, { color: colors.teal }]}>Restore Purchases</Text>
           </TouchableOpacity>
 
-          <Text style={[styles.legalText, { color: colors.cardTextMuted }]}>
-            {Platform.OS === 'android'
-              ? 'Payment will be charged to your Google Play account at confirmation. Subscription automatically renews unless canceled at least 24 hours before the end of the current period. Manage or cancel in Google Play.'
-              : 'Payment charged to your Apple ID account at confirmation. Subscription automatically renews unless canceled at least 24 hours before the end of the current period.'}
-          </Text>
+          <PaywallLegal textColor={colors.textSub} linkColor={colors.teal} />
+
+          {/* Which account the purchase syncs to */}
+          {auth?.user?.email ? (
+            <Text style={[styles.chargeLine, { color: colors.textSub }]}>
+              Signed in as {auth.user.email}
+            </Text>
+          ) : null}
         </Animated.View>
       </ScrollView>
+
+      {/* After the ScrollView so it stays on top and tappable */}
+      <TouchableOpacity
+        onPress={leave}
+        accessibilityRole="button"
+        accessibilityLabel="Close"
+        hitSlop={8}
+        style={[styles.closeBtn, { top: insets.top + 12, backgroundColor: colors.card, borderColor: colors.cardBorder }]}
+      >
+        <X size={18} color={colors.cardText} />
+      </TouchableOpacity>
 
       {/* Stripe WebView modal (Android) */}
       <StripeUpgradeWebView
@@ -777,7 +714,7 @@ export default function PaywallScreen() {
         onClose={() => setShowStripeSheet(false)}
         onSuccess={() => {
           setIsSubscribed(true);
-          router.back();
+          leave();
         }}
         userEmail={auth?.user?.email}
       />
@@ -801,9 +738,20 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.2)',
   },
+  heroPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: 'rgba(245,158,11,0.15)',
+    borderRadius: 999,
+    paddingHorizontal: 16,
+    paddingVertical: 6,
+    borderWidth: 1.5,
+    borderColor: 'rgba(245,158,11,0.65)',
+  },
   heroTitle: {
     color: '#FCD34D',
-    fontSize: 26,
+    fontSize: 22,
     fontWeight: '900',
     textShadowColor: 'rgba(245,158,11,0.7)',
     textShadowOffset: { width: 0, height: 0 },
@@ -814,9 +762,8 @@ const styles = StyleSheet.create({
     color: 'rgba(165,243,252,0.8)',
     fontSize: 15,
     textAlign: 'center',
-    marginTop: 8,
-    lineHeight: 22,
-    paddingHorizontal: 12,
+    marginTop: 6,
+    lineHeight: 20,
   },
   featureCard: {
     backgroundColor: 'rgba(8,20,45,0.75)',
@@ -833,14 +780,14 @@ const styles = StyleSheet.create({
   featureRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 13,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
     borderColor: 'rgba(45,212,191,0.15)',
     gap: 12,
   },
   featIconBox: {
-    width: 38,
-    height: 38,
+    width: 32,
+    height: 32,
     borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
@@ -848,12 +795,12 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(45,212,191,0.2)',
   },
   featTitle: { fontSize: 14, fontWeight: '700', color: '#FFFFFF' },
-  featDesc: { fontSize: 11, color: 'rgba(255,255,255,0.45)', marginTop: 2 },
+  featDesc: { fontSize: 12, color: 'rgba(255,255,255,0.45)', marginTop: 2 },
   // Plan selector cards
   planCard: {
     backgroundColor: 'rgba(8,20,45,0.85)',
     borderRadius: 16,
-    padding: 18,
+    padding: 14,
     borderWidth: 1.5,
     borderColor: 'rgba(45,212,191,0.28)',
     position: 'relative',
@@ -917,22 +864,6 @@ const styles = StyleSheet.create({
     shadowRadius: 22,
     elevation: 14,
   },
-  priceRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  priceBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: 'rgba(245,158,11,0.2)',
-    borderRadius: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderWidth: 1,
-    borderColor: 'rgba(245,158,11,0.4)',
-  },
-  priceBadgeText: { color: gold, fontSize: 10, fontWeight: '800', letterSpacing: 0.5 },
-  cancelText: { fontSize: 11, color: 'rgba(255,255,255,0.4)', marginTop: 2 },
-  priceText: { fontSize: 22, fontWeight: '900', color: '#FFF' },
-  periodText: { fontSize: 11, color: 'rgba(255,255,255,0.45)', marginTop: 1 },
   // ── Billed-amount hierarchy ────────────────────────────────────────────────
   // billedAmountText: the ACTUAL charge — this is the most prominent price
   billedAmountText: {
@@ -950,11 +881,12 @@ const styles = StyleSheet.create({
   },
   // perMonthContext: per-month equivalent — purely informational, visually subordinate
   perMonthContext: {
-    fontSize: 10,
-    color: 'rgba(255,255,255,0.3)',
+    fontSize: 12,
+    fontWeight: '600',
+    opacity: 0.85,
     marginTop: 2,
-    fontStyle: 'italic',
   },
+  chargeLine: { fontSize: 13, lineHeight: 18, textAlign: 'center', marginTop: 10 },
   ctaBtn: {
     backgroundColor: teal,
     borderRadius: 999,
@@ -984,32 +916,5 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
     textDecorationLine: 'underline',
-  },
-  legalText: {
-    color: 'rgba(255,255,255,0.25)',
-    fontSize: 10,
-    textAlign: 'center',
-    lineHeight: 15,
-    paddingHorizontal: 8,
-    marginBottom: 8,
-  },
-  // Added styles for MOST POPULAR badge
-  mostPopularBadge: {
-    position: 'absolute',
-    top: -10,
-    left: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: teal,
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-  },
-  mostPopularText: {
-    color: '#fff',
-    fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 0.5,
   },
 });

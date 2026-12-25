@@ -140,6 +140,8 @@
       "autoIncrement": true,
       "env": {
         "EXPO_PUBLIC_APP_ENV": "PRODUCTION",
+        "EXPO_PUBLIC_APP_URL": "https://login.reel-smart.com",
+        "EXPO_PUBLIC_FORCE_PRO": "false",
         "SENTRY_DISABLE_AUTO_UPLOAD": "true",
         "EXPO_USE_PRECOMPILED_MODULES": "0",
         "EXPO_PUBLIC_CREATE_ENV": "PRODUCTION"

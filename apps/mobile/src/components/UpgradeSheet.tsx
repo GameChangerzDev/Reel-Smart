@@ -31,6 +31,15 @@ import {
 } from '@/utils/iap/useInAppPurchase';
 import { useAuthStore } from '@/utils/auth/store';
 import StripeUpgradeWebView from '@/components/StripeUpgradeWebView';
+import PaywallLegal from '@/components/PaywallLegal';
+import {
+  annualPerMonth,
+  annualSavingsPercent,
+  chargeSummary,
+  resolvePlan,
+  usePaywallImpression,
+  useTrialLabels,
+} from '@/utils/paywall';
 
 const PRO_BADGE_URL =
   `${process.env.EXPO_PUBLIC_APP_URL}/anything-uploads/259f7140-6eba-462a-ac06-4668a8cd8a95.png`;
@@ -38,37 +47,6 @@ const teal = '#0D9488';
 const tealLight = '#2DD4BF';
 const gold = '#F59E0B';
 const SHEET_HEIGHT = Dimensions.get('window').height * 0.82;
-
-/** Find the annual package */
-function findAnnualPkg(packages: any[]) {
-  return (
-    packages.find(
-      (p) => p.packageType === 'ANNUAL' || p.product?.identifier?.toLowerCase().includes('annual')
-    ) ?? null
-  );
-}
-
-/** Find the monthly package */
-function findMonthlyPkg(packages: any[]) {
-  return (
-    packages.find(
-      (p) => p.packageType === 'MONTHLY' || p.product?.identifier?.toLowerCase().includes('monthly')
-    ) ?? null
-  );
-}
-
-/** Derive a per-month label from an annual package */
-function annualPerMonth(pkg: any): string {
-  try {
-    const price: number = pkg.product?.price;
-    if (price) return `$${(price / 12).toFixed(2)}/mo`;
-    const num = parseFloat((pkg.product?.priceString ?? '').replace(/[^0-9.]/g, ''));
-    if (!isNaN(num)) return `$${(num / 12).toFixed(2)}/mo`;
-  } catch {
-    /* ignore */
-  }
-  return '';
-}
 
 interface UpgradeSheetProps {
   visible: boolean;
@@ -247,31 +225,37 @@ export default function UpgradeSheet({
     }
   }, [reloadOfferings]);
 
-  if (Platform.OS === 'web') return null;
-
   const packages = getAvailableSubscriptions();
-  const annualPkg = findAnnualPkg(packages);
-  const monthlyPkg = findMonthlyPkg(packages);
+  const { annualPkg, monthlyPkg, plan, selectedPkg } = resolvePlan(packages, selectedPlan);
+  const planState = offeringsState === 'ready' && !plan ? 'error' : offeringsState;
+  const trials = useTrialLabels(packages, visible, auth?.user?.id);
+  const selectedTrial = trials[selectedPkg?.product?.identifier];
+  usePaywallImpression(
+    'reelsmart_upgrade_sheet',
+    visible && Platform.OS !== 'web',
+    planState === 'ready' && packages.length > 0
+  );
 
-  const selectedPkg =
-    selectedPlan === 'annual'
-      ? (annualPkg ?? monthlyPkg ?? packages[0] ?? null)
-      : (monthlyPkg ?? packages[0] ?? null);
+  if (Platform.OS === 'web') return null;
 
   const annualPrice = annualPkg?.product?.priceString ?? null;
   const monthlyPrice = monthlyPkg?.product?.priceString ?? null;
   const annualPerMonthStr = annualPkg ? annualPerMonth(annualPkg) : '';
+  const savings = annualSavingsPercent(annualPkg, monthlyPkg);
+  const chargeLine =
+    planState === 'ready' && plan
+      ? chargeSummary(selectedPkg.product.priceString, plan, selectedTrial)
+      : '';
 
-  const ctaDisabled = isPurchasing || !isReady || offeringsState !== 'ready';
+  const ctaDisabled = isPurchasing || !isReady || planState !== 'ready';
 
-  // CTA label — descriptive format with per-month pricing
+  // CTA label — the billed amount, never a per-month equivalent
   const ctaLabel = (() => {
-    if (offeringsState !== 'ready') return 'Go Pro';
-    if (selectedPlan === 'annual') {
-      const perMo = annualPerMonthStr || (annualPrice ?? '...');
-      return `Go Pro Annually — ${perMo} billed yearly`;
-    }
-    return `Go Pro Monthly — ${monthlyPrice ?? '...'}/mo · Flexible`;
+    if (planState !== 'ready') return 'Go Pro';
+    if (selectedTrial) return `Start ${selectedTrial}`;
+    return plan === 'annual'
+      ? `Go Pro Annually — ${annualPrice}/year`
+      : `Go Pro Monthly — ${monthlyPrice}/month`;
   })();
 
   const handlePurchase = async () => {
@@ -316,7 +300,7 @@ export default function UpgradeSheet({
 
   // ── Plan section renderer — three states ─────────────────────────────────
   const renderPlanSection = () => {
-    if (offeringsState === 'loading' || !isReady) {
+    if (planState === 'loading' || (!isReady && planState !== 'error')) {
       return (
         <View
           style={{
@@ -366,7 +350,7 @@ export default function UpgradeSheet({
       );
     }
 
-    if (offeringsState === 'error') {
+    if (planState === 'error') {
       return (
         <View style={styles.errorCard}>
           <Text style={styles.errorText}>
@@ -415,69 +399,71 @@ export default function UpgradeSheet({
               </View>
             </TouchableOpacity>
           )}
+          {Platform.OS !== 'android' && (
+            <TouchableOpacity onPress={onClose} style={{ paddingVertical: 10, paddingHorizontal: 16 }}>
+              <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '700' }}>Not now</Text>
+            </TouchableOpacity>
+          )}
         </View>
       );
     }
 
-    // Ready — show both plan cards with updated pricing layout
+    // Ready — show the plan cards
     return (
       <View style={{ gap: 10, marginBottom: 18 }}>
-        {/* Annual card — hero price is per-month, full annual shown smaller below */}
-        <TouchableOpacity
-          onPress={() => setSelectedPlan('annual')}
-          activeOpacity={0.85}
-          style={[styles.planCard, selectedPlan === 'annual' && styles.planCardSelected]}
-        >
-          {/* Left badge — MOST POPULAR */}
-          <View style={styles.mostPopularBadge}>
-            <Text style={styles.mostPopularText}>🔥 MOST POPULAR</Text>
-          </View>
-          {/* Right badge — BEST VALUE */}
-          <View style={styles.bestBadge}>
-            <Star size={9} color="#fff" fill="#fff" />
-            <Text style={styles.bestBadgeText}>BEST VALUE</Text>
-          </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <View style={[styles.radio, selectedPlan === 'annual' && styles.radioSelected]}>
-              {selectedPlan === 'annual' && <View style={styles.radioDot} />}
+        {annualPkg ? (
+          <TouchableOpacity
+            onPress={() => setSelectedPlan('annual')}
+            activeOpacity={0.85}
+            style={[styles.planCard, plan === 'annual' && styles.planCardSelected]}
+          >
+            <View style={styles.bestBadge}>
+              <Star size={9} color="#fff" fill="#fff" />
+              <Text style={styles.bestBadgeText}>
+                {savings ? `SAVE ${savings}%` : 'BEST VALUE'}
+              </Text>
             </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.planName}>Annual Plan</Text>
-              <Text style={styles.planSub}>Save vs monthly · billed once a year</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <View style={[styles.radio, plan === 'annual' && styles.radioSelected]}>
+                {plan === 'annual' && <View style={styles.radioDot} />}
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.planName}>Annual Plan</Text>
+                <Text style={styles.planSub}>Auto-renews yearly · cancel anytime</Text>
+              </View>
+              {/* The billed amount leads; the monthly equivalent is secondary */}
+              <View style={{ alignItems: 'flex-end' }}>
+                <Text style={styles.priceText}>{annualPrice}</Text>
+                <Text style={styles.periodText}>billed once per year</Text>
+                {annualPerMonthStr ? (
+                  <Text style={styles.perMonthText}>{annualPerMonthStr} equivalent</Text>
+                ) : null}
+              </View>
             </View>
-            {/* Per-month as hero price, total annual smaller below */}
-            <View style={{ alignItems: 'flex-end' }}>
-              <Text style={styles.priceText}>{annualPerMonthStr || (annualPrice ?? '—')}</Text>
-              <Text style={styles.periodText}>billed yearly</Text>
-              {annualPrice && annualPerMonthStr ? (
-                <Text style={{ fontSize: 10, color: 'rgba(255,255,255,0.28)', marginTop: 2 }}>
-                  {annualPrice}/yr total
-                </Text>
-              ) : null}
-            </View>
-          </View>
-        </TouchableOpacity>
+          </TouchableOpacity>
+        ) : null}
 
-        {/* Monthly card */}
-        <TouchableOpacity
-          onPress={() => setSelectedPlan('monthly')}
-          activeOpacity={0.85}
-          style={[styles.planCard, selectedPlan === 'monthly' && styles.planCardSelected]}
-        >
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <View style={[styles.radio, selectedPlan === 'monthly' && styles.radioSelected]}>
-              {selectedPlan === 'monthly' && <View style={styles.radioDot} />}
+        {monthlyPkg ? (
+          <TouchableOpacity
+            onPress={() => setSelectedPlan('monthly')}
+            activeOpacity={0.85}
+            style={[styles.planCard, plan === 'monthly' && styles.planCardSelected]}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <View style={[styles.radio, plan === 'monthly' && styles.radioSelected]}>
+                {plan === 'monthly' && <View style={styles.radioDot} />}
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.planName}>Monthly Plan</Text>
+                <Text style={styles.planSub}>Flexible · cancel anytime</Text>
+              </View>
+              <View style={{ alignItems: 'flex-end' }}>
+                <Text style={styles.priceText}>{monthlyPrice}</Text>
+                <Text style={styles.periodText}>billed every month</Text>
+              </View>
             </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.planName}>Monthly Plan</Text>
-              <Text style={styles.planSub}>Flexible · Cancel anytime</Text>
-            </View>
-            <View style={{ alignItems: 'flex-end' }}>
-              <Text style={styles.priceText}>{monthlyPrice ?? '—'}</Text>
-              <Text style={styles.periodText}>/mo · Flexible</Text>
-            </View>
-          </View>
-        </TouchableOpacity>
+          </TouchableOpacity>
+        ) : null}
 
         {/* Included features summary chips */}
         <View style={styles.featuresRow}>
@@ -594,8 +580,10 @@ export default function UpgradeSheet({
               )}
             </TouchableOpacity>
 
+            {chargeLine ? <Text style={styles.chargeLine}>{chargeLine}</Text> : null}
+
             {/* Android secondary Stripe option (when Play Billing loads OK) */}
-            {Platform.OS === 'android' && offeringsState === 'ready' && (
+            {Platform.OS === 'android' && planState === 'ready' && (
               <TouchableOpacity
                 onPress={() => {
                   onClose();
@@ -630,11 +618,7 @@ export default function UpgradeSheet({
               <Text style={styles.restoreText}>Restore Purchases</Text>
             </TouchableOpacity>
 
-            <Text style={styles.legal}>
-              {Platform.OS === 'android'
-                ? 'Payment will be charged to your Google Play account at confirmation. Subscription automatically renews unless cancelled at least 24 hours before the end of the current period. Manage or cancel in Google Play Store.'
-                : 'Payment charged to your Apple ID at confirmation. Subscription renews automatically unless cancelled at least 24 hours before the end of the current period.'}
-            </Text>
+            <PaywallLegal textColor="rgba(255,255,255,0.7)" linkColor={tealLight} />
           </ScrollView>
         </Animated.View>
       </Modal>
@@ -766,23 +750,6 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     letterSpacing: 0.5,
   },
-  mostPopularBadge: {
-    position: 'absolute',
-    top: -10,
-    left: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: teal,
-    borderRadius: 999,
-    paddingHorizontal: 9,
-    paddingVertical: 3,
-  },
-  mostPopularText: {
-    color: '#fff',
-    fontSize: 8,
-    fontWeight: '800',
-    letterSpacing: 0.5,
-  },
   radio: {
     width: 22,
     height: 22,
@@ -802,7 +769,8 @@ const styles = StyleSheet.create({
   planName: { fontSize: 15, fontWeight: '700', color: '#FFF' },
   planSub: { fontSize: 11, color: 'rgba(255,255,255,0.4)', marginTop: 2 },
   priceText: { fontSize: 20, fontWeight: '900', color: '#FFF' },
-  periodText: { fontSize: 11, color: 'rgba(255,255,255,0.4)', marginTop: 1 },
+  periodText: { fontSize: 11, color: 'rgba(255,255,255,0.6)', marginTop: 1 },
+  perMonthText: { fontSize: 12, fontWeight: '600', color: 'rgba(255,255,255,0.75)', marginTop: 2 },
   // Features chips
   featuresRow: {
     flexDirection: 'row',
@@ -877,12 +845,11 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     textDecorationLine: 'underline',
   },
-  legal: {
-    color: 'rgba(255,255,255,0.22)',
-    fontSize: 10,
+  chargeLine: {
+    color: 'rgba(255,255,255,0.8)',
+    fontSize: 13,
+    lineHeight: 18,
     textAlign: 'center',
-    lineHeight: 15,
-    paddingHorizontal: 8,
-    marginBottom: 4,
+    marginTop: 10,
   },
 });

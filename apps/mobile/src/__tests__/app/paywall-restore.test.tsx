@@ -27,15 +27,21 @@ jest.mock('react-native', () => {
     Modal: ({ children }: { children: React.ReactNode }) =>
       React.createElement(actual.View, null, children),
     Alert: { alert: jest.fn() },
+    Linking: { openURL: jest.fn(() => Promise.resolve()) },
+    BackHandler: { addEventListener: jest.fn(() => ({ remove: jest.fn() })) },
   };
 });
 
 jest.mock('expo-router', () => {
-  const mockBack = jest.fn();
+  const router = {
+    back: jest.fn(),
+    replace: jest.fn(),
+    canGoBack: jest.fn(() => true),
+  };
   return {
-    useRouter: () => ({ back: mockBack }),
+    useRouter: () => router,
     useLocalSearchParams: () => ({}),
-    __mockBack: mockBack,
+    __router: router,
   };
 });
 
@@ -67,6 +73,16 @@ jest.mock('lucide-react-native', () => ({
   Zap: () => null,
 }));
 
+const mockAccount = { isSubscribed: false };
+
+jest.mock('react-native-purchases', () => ({
+  __esModule: true,
+  default: {
+    checkTrialOrIntroductoryPriceEligibility: jest.fn(),
+    trackCustomPaywallImpression: jest.fn(() => Promise.resolve()),
+  },
+}));
+
 jest.mock('@/utils/iap', () => {
   const restorePurchases = jest.fn();
   const getAvailableSubscriptions = jest.fn(() => []);
@@ -78,7 +94,7 @@ jest.mock('@/utils/iap', () => {
       purchasePackage,
       restorePurchases,
       isPurchasing: false,
-      isSubscribed: false,
+      isSubscribed: mockAccount.isSubscribed,
       reloadOfferings: jest.fn(),
     }),
     __mockRestorePurchases: restorePurchases,
@@ -146,7 +162,10 @@ const mockRestorePurchases: jest.Mock = jest.requireMock('@/utils/iap').__mockRe
 const mockGetAvailableSubscriptions: jest.Mock =
   jest.requireMock('@/utils/iap').__mockGetAvailableSubscriptions;
 const mockPurchasePackage: jest.Mock = jest.requireMock('@/utils/iap').__mockPurchasePackage;
-const mockRouterBack: jest.Mock = jest.requireMock('expo-router').__mockBack;
+const router = jest.requireMock('expo-router').__router;
+const mockRouterBack: jest.Mock = router.back;
+const mockPurchases = jest.requireMock('react-native-purchases').default;
+const mockReactNative = jest.requireMock('react-native');
 const mockAlert: jest.Mock = jest.requireMock('react-native').Alert.alert;
 let activeRenderer: any;
 
@@ -201,6 +220,9 @@ afterEach(() => {
   }
   jest.useRealTimers();
   jest.clearAllMocks();
+  router.canGoBack.mockReturnValue(true);
+  mockAccount.isSubscribed = false;
+  mockReactNative.Platform.OS = 'ios';
 });
 
 describe('restore purchases without available plans', () => {
@@ -371,5 +393,192 @@ describe('purchase completion handling', () => {
     expect(onSuccess).toHaveBeenCalledTimes(1);
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(mockAlert).not.toHaveBeenCalled();
+  });
+});
+
+const monthlyPackage = {
+  identifier: 'monthly-plan',
+  packageType: 'MONTHLY',
+  product: {
+    identifier: 'reel-smart-monthly',
+    price: 9.99,
+    priceString: '$9.99',
+    currencyCode: 'USD',
+  },
+};
+const annual = (extra: object = {}) => ({
+  ...annualPackage,
+  product: { ...annualPackage.product, price: 79.99, priceString: '$79.99', currencyCode: 'USD', ...extra },
+});
+const trialOffer = { price: 0, periodUnit: 'DAY', periodNumberOfUnits: 7 };
+
+const allText = (renderer: any) =>
+  renderer.root
+    .findAllByType(Text)
+    .map((node: any) => [node.props.children].flat().join(''))
+    .join('|');
+
+async function renderWith(packages: any[], element: React.ReactElement = <PaywallScreen />) {
+  mockGetAvailableSubscriptions.mockReturnValue(packages);
+  await act(async () => {
+    activeRenderer = create(element);
+  });
+  // Let the eligibility and impression promises settle.
+  await act(async () => {});
+  return activeRenderer;
+}
+
+const press = async (button: any) => {
+  await act(async () => {
+    await button.props.onPress();
+  });
+};
+
+describe('plan prices', () => {
+  it.each([
+    ['paywall', <PaywallScreen key="p" />],
+    ['upgrade sheet', <UpgradeSheet key="s" visible onClose={jest.fn()} />],
+  ])('shows one savings badge and the billed amount first on the %s', async (_name, element) => {
+    const renderer = await renderWith([annual(), monthlyPackage], element);
+    const text = allText(renderer);
+
+    expect(text).toContain('SAVE 33%');
+    expect(text).not.toContain('MOST POPULAR');
+    expect(text).not.toContain('BEST VALUE');
+    expect(text).toContain('$6.67/mo equivalent');
+    expect(text).toContain('$79.99 per year. Auto-renews. Cancel anytime.');
+    expect(text).not.toContain('free trial');
+    expect(findButtonContaining(renderer, '$79.99/year')).toBeTruthy();
+    const size = (value: string) =>
+      [renderer.root.findAllByType(Text).find((n: any) => [n.props.children].flat().join('') === value)
+        .props.style].flat().reduce((found: number, s: any) => s?.fontSize ?? found, 0);
+    expect(size('$79.99')).toBeGreaterThan(size('$6.67/mo equivalent'));
+  });
+
+  it('uses the store currency for the monthly equivalent', async () => {
+    const renderer = await renderWith([
+      annual({ price: 120, priceString: '120,00 €', currencyCode: 'EUR' }),
+    ]);
+
+    expect(allText(renderer)).toMatch(/€\s?10[.,]00\/mo equivalent/);
+    expect(allText(renderer)).toContain('BEST VALUE');
+  });
+
+  it('highlights and charges the only plan on offer', async () => {
+    mockPurchasePackage.mockResolvedValue({ success: false, cancelled: true });
+    const renderer = await renderWith([monthlyPackage]);
+
+    expect(allText(renderer)).not.toContain('Annual Plan —');
+    await press(findButtonContaining(renderer, 'Start Monthly Plan'));
+    expect(mockPurchasePackage).toHaveBeenCalledWith({ pkg: monthlyPackage });
+  });
+
+  it.each([
+    ['paywall', <PaywallScreen key="p" />],
+    ['upgrade sheet', <UpgradeSheet key="s" visible onClose={jest.fn()} />],
+  ])('links the terms and privacy pages on the %s', async (_name, element) => {
+    const renderer = await renderWith([annual()], element);
+
+    await press(findButtonContaining(renderer, 'Terms of Use'));
+    await press(findButtonContaining(renderer, 'Privacy Policy'));
+
+    expect(mockReactNative.Linking.openURL.mock.calls).toEqual([
+      ['https://reel-smart.com/terms'],
+      ['https://reel-smart.com/privacy-policy'],
+    ]);
+  });
+});
+
+describe('free trial wording', () => {
+  const id = annualPackage.product.identifier;
+
+  it('appears when Apple says this user is eligible', async () => {
+    mockPurchases.checkTrialOrIntroductoryPriceEligibility.mockResolvedValue({ [id]: { status: 2 } });
+    const renderer = await renderWith([annual({ introPrice: trialOffer })]);
+
+    expect(findButtonContaining(renderer, 'Start 7-day free trial')).toBeTruthy();
+    expect(allText(renderer)).toContain('7-day free trial, then $79.99 per year.');
+  });
+
+  it.each([0, 1, 3])('stays hidden for eligibility status %s', async (status) => {
+    mockPurchases.checkTrialOrIntroductoryPriceEligibility.mockResolvedValue({ [id]: { status } });
+    const renderer = await renderWith([annual({ introPrice: trialOffer })]);
+
+    expect(allText(renderer)).not.toContain('free trial');
+  });
+
+  it('stays hidden for a paid introductory price', async () => {
+    const renderer = await renderWith([annual({ introPrice: { ...trialOffer, price: 1.99 } })]);
+
+    expect(allText(renderer)).not.toContain('free trial');
+    expect(mockPurchases.checkTrialOrIntroductoryPriceEligibility).not.toHaveBeenCalled();
+  });
+
+  it('follows the free phase Google Play offers this account', async () => {
+    mockReactNative.Platform.OS = 'android';
+    const freePhase = { billingPeriod: { unit: 'WEEK', value: 1 }, billingCycleCount: 1 };
+    const renderer = await renderWith([annual({ defaultOption: { freePhase } })]);
+
+    expect(allText(renderer)).toContain('1-week free trial, then $79.99 per year.');
+  });
+});
+
+describe('leaving the paywall with no previous screen', () => {
+  beforeEach(() => router.canGoBack.mockReturnValue(false));
+
+  const expectHomeOnce = () => {
+    expect(router.replace.mock.calls).toEqual([['/home']]);
+    expect(router.back).not.toHaveBeenCalled();
+  };
+
+  it('closes to Home', async () => {
+    const renderer = await renderWith([annual()]);
+    await press(renderer.root.findByProps({ accessibilityLabel: 'Close' }));
+    expectHomeOnce();
+  });
+
+  it.each([
+    ['a purchase', 'Start Annual Plan', mockPurchasePackage],
+    ['a restore', 'Restore Purchases', mockRestorePurchases],
+  ])('goes Home after %s', async (_name, label, action) => {
+    action.mockResolvedValue({ success: true });
+    const renderer = await renderWith([annual()]);
+    await press(findButtonContaining(renderer, label));
+    expectHomeOnce();
+  });
+
+  it('sends an existing subscriber Home without recording an impression', async () => {
+    mockAccount.isSubscribed = true;
+    await renderWith([annual()]);
+    expectHomeOnce();
+    expect(mockPurchases.trackCustomPaywallImpression).not.toHaveBeenCalled();
+  });
+
+  it('offers Retry and Not now on iOS when plans cannot load, with no card payment', async () => {
+    mockGetAvailableSubscriptions.mockReturnValue([]);
+    const renderer = await renderWithUnavailablePlans(<PaywallScreen />);
+
+    expect(findButtonContaining(renderer, 'Retry')).toBeTruthy();
+    expect(allText(renderer)).not.toMatch(/card|Stripe/i);
+    expect(mockPurchases.trackCustomPaywallImpression).not.toHaveBeenCalled();
+    await press(findButtonContaining(renderer, 'Not now'));
+    expectHomeOnce();
+  });
+});
+
+describe('paywall impressions', () => {
+  it('records one each time the sheet is shown with plans', async () => {
+    const sheet = (visible: boolean) => <UpgradeSheet visible={visible} onClose={jest.fn()} />;
+    const renderer = await renderWith([annual()], sheet(true));
+    await act(async () => renderer.update(sheet(true)));
+    expect(mockPurchases.trackCustomPaywallImpression).toHaveBeenCalledTimes(1);
+
+    await act(async () => renderer.update(sheet(false)));
+    await act(async () => renderer.update(sheet(true)));
+    await act(async () => {});
+    expect(mockPurchases.trackCustomPaywallImpression).toHaveBeenCalledTimes(2);
+    expect(mockPurchases.trackCustomPaywallImpression).toHaveBeenLastCalledWith({
+      paywallId: 'reelsmart_upgrade_sheet',
+    });
   });
 });

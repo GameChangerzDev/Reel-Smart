@@ -710,3 +710,17 @@ describe('executeRestore', () => {
     expect(setIsSubscribed).toHaveBeenCalledWith(true);
   });
 });
+
+it('waits about 10 seconds for plans on iOS and keeps the longer Android wait', () => {
+  const timeoutOn = (OS: string) => {
+    let value = 0;
+    jest.isolateModules(() => {
+      jest.doMock('react-native', () => ({ Platform: { OS } }));
+      value = require('../useInAppPurchase').OFFERINGS_LOAD_TIMEOUT_MS;
+    });
+    return value;
+  };
+
+  expect(timeoutOn('ios')).toBe(10_000);
+  expect(timeoutOn('android')).toBe(22_000);
+});

@@ -16,7 +16,9 @@ export const RETRY_DELAY_MS = 2000;
  */
 const MAX_OFFERING_RETRIES = 8;
 const OFFERING_RETRY_INTERVAL_MS = 3_000;
-export const OFFERINGS_LOAD_TIMEOUT_MS = 22_000;
+// Android's BillingClient can take far longer to connect than StoreKit, where a
+// missing product stays missing, so iOS shows Retry and a way out much sooner.
+export const OFFERINGS_LOAD_TIMEOUT_MS = Platform.OS === 'ios' ? 10_000 : 22_000;
 
 /**
  * TESTING OVERRIDE
