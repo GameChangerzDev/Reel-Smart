@@ -26,6 +26,7 @@ import {
   Sparkles,
   Flag,
   Users,
+  Star,
 } from 'lucide-react-native';
 import { openURL } from 'expo-linking';
 import * as StoreReview from 'expo-store-review';
@@ -630,11 +631,7 @@ export default function MoreScreen() {
             onPress={handleRateApp}
             style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
           >
-            <Image
-              source={{ uri: PRO_BADGE_URL }}
-              style={{ width: 14, height: 14 }}
-              contentFit="contain"
-            />
+            <Star size={14} color="#FCD34D" fill="#FCD34D" />
             <Text style={{ color: '#FCD34D', fontSize: 13, fontWeight: '700' }}>
               Rate Reel-Smart
             </Text>
