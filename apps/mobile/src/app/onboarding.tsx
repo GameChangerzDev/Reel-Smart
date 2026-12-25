@@ -38,13 +38,13 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import CoralBackground from '@/components/CoralBackground';
+import ReelSmartAnimatedMark from '@/components/ReelSmartAnimatedMark';
 import { useTheme } from '@/utils/useTheme';
 
 export const ONBOARDING_KEY = 'reel_smart_onboarding_done';
 
 const { width: SW } = Dimensions.get('window');
 
-const LOGO_SOURCE = require('../../assets/images/brand/reel-smart-transparent.png');
 const UNDERWATER_BG = require('../../assets/images/underwater-reef.jpg');
 const PRO_BADGE_URL =
   `${process.env.EXPO_PUBLIC_APP_URL}/anything-uploads/259f7140-6eba-462a-ac06-4668a8cd8a95.png`;
@@ -74,34 +74,11 @@ interface Slide {
 
 // ── Mockup: Welcome ──
 function WelcomeMockup({ tint }: { tint: string }) {
-  const pulse = useRef(new Animated.Value(1)).current;
-  React.useEffect(() => {
-    Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulse, { toValue: 1.08, duration: 1400, useNativeDriver: true }),
-        Animated.timing(pulse, { toValue: 1, duration: 1400, useNativeDriver: true }),
-      ])
-    ).start();
-  }, [pulse]);
+  const { isDark } = useTheme();
 
   return (
     <View style={{ alignItems: 'center', gap: 16 }}>
-      <Animated.View
-        style={{
-          transform: [{ scale: pulse }],
-          width: 100,
-          height: 100,
-          borderRadius: 50,
-          backgroundColor: `${tint}22`,
-          borderWidth: 2,
-          borderColor: `${tint}55`,
-          alignItems: 'center',
-          justifyContent: 'center',
-          overflow: 'hidden',
-        }}
-      >
-        <Image source={LOGO_SOURCE} style={{ width: 80, height: 80 }} contentFit="contain" />
-      </Animated.View>
+      <ReelSmartAnimatedMark size={120} theme={isDark ? 'dark' : 'light'} />
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
         {['🎣', '🐟', '🌊', '⚡', '🗺️'].map((e, i) => (
           <Text key={i} style={{ fontSize: 22 }}>
