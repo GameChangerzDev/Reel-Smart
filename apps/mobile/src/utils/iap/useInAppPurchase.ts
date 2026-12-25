@@ -596,22 +596,9 @@ export async function initiatePurchases({
           // that crashes the app silently on New Architecture.
           if (!customerInfo) return;
           if (_isIdentifying) return;
-          const listenerIdentityVersion = _customerIdentityVersion;
-          const hasActive = Object.keys(customerInfo.entitlements?.active ?? {}).length > 0;
+          const hasActive = Object.keys(customerInfo.entitlements.active).length > 0;
           console.info(`[IAP] customerInfo update — hasActive=${hasActive}`);
-          if (hasActive) {
-            setSubscriptionForCurrentCustomer(listenerIdentityVersion, setIsSubscribed, true);
-          } else {
-            // Confirm with the server before revoking access so a stale or empty
-            // RevenueCat SDK update does not clobber a server-confirmed entitlement.
-            fetchSubscriptionStatus(setIsSubscribed)
-              .then((serverHasAccess) => {
-                if (serverHasAccess === undefined) {
-                  setSubscriptionForCurrentCustomer(listenerIdentityVersion, setIsSubscribed, false);
-                }
-              })
-              .catch(() => {});
-          }
+          setIsSubscribed(hasActive);
         });
       }
 
@@ -720,9 +707,6 @@ export async function executeRestore(
     setSubscriptionForCurrentCustomer(identityVersion, setIsSubscribed, value);
 
   try {
-    if (typeof Purchases.invalidateCustomerInfoCache === 'function') {
-      await Purchases.invalidateCustomerInfoCache().catch(() => {});
-    }
     const restoredInfo = await Purchases.restorePurchases();
     if (identityVersion !== _customerIdentityVersion) {
       return { success: false };

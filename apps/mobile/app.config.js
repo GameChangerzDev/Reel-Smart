@@ -7,7 +7,7 @@ const googleMapsApiKey = process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY?.trim();
 module.exports = {
   name: isDevelopmentVariant ? 'Reel-Smart Dev' : 'Reel-Smart',
   slug: 'reel-smart',
-  version: '1.1.1',
+  version: '1.1.0',
   orientation: 'portrait',
   // Keep this aligned with the owner of extra.eas.projectId.
   owner: 'reelsmart',
@@ -66,9 +66,9 @@ module.exports = {
     package: isDevelopmentVariant
       ? `${productionAndroidPackage}.dev`
       : productionAndroidPackage,
-    // Play currently has version code 86; the next production upload must be 87.
+    // Play currently has version code 87; the next production upload must be 88.
     // The development package is separate and does not use Play's version sequence.
-    versionCode: isDevelopmentVariant ? 1 : 87,
+    versionCode: isDevelopmentVariant ? 1 : 88,
     adaptiveIcon: {
       foregroundImage: './assets/images/adaptive-icon-foreground.png',
       // Use a solid brand colour so the icon looks great on any launcher shape.
@@ -173,7 +173,7 @@ module.exports = {
         image: './assets/images/splash-icon.png',
         imageWidth: 200,
         resizeMode: 'contain',
-        backgroundColor: '#040B1C',
+        backgroundColor: '#F1F7F6',
       },
     ],
     // expo-audio removed: not imported anywhere in the app.

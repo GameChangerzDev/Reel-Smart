@@ -4,6 +4,7 @@
   ],
   "resolutions": {
     "@expo/log-box": "patch:@expo/log-box@npm%3A57.0.4#~/.yarn/patches/@expo+log-box+57.0.4.patch",
+    "@xmldom/xmldom": "0.9.12",
     "decode-uri-component": "0.5.1",
     "framer-motion": "12.40.0",
     "glob": "14.0.9",

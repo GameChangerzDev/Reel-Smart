@@ -2,7 +2,7 @@
   "expo": {
     "name": "Reel-Smart",
     "slug": "reel-smart-app",
-    "version": "1.1.1",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "reelsmartapp.0d94811d-4bed-4c27-812a-a3eee4f367d1",
@@ -38,7 +38,7 @@
         "backgroundColor": "#1E3A5F"
       },
       "package": "com.reel_smart.fishing",
-      "versionCode": 87,
+      "versionCode": 88,
       "softwareKeyboardLayoutMode": "pan",
       "permissions": [
         "android.permission.CAMERA",
@@ -122,7 +122,7 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#040B1C"
+          "backgroundColor": "#F1F7F6"
         }
       ],
       [

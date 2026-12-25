@@ -12,13 +12,12 @@ import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { useAuth } from '@/utils/auth/useAuth';
 import { AuthModal } from '@/utils/auth/useAuthModal';
 import FirebaseAuthModal from '@/components/FirebaseAuthModal';
-import CrestTransitionOverlay from '@/components/CrestTransitionOverlay';
 import { identifyRevenueCatUser, useInAppPurchase } from '@/utils/iap';
 import { useInAppPurchaseStore } from '@/utils/iap';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -58,7 +57,6 @@ export default function RootLayout() {
   const { initiate: initiateIAP } = useInAppPurchase();
   const { setIsSubscribed } = useInAppPurchaseStore();
   const [timedOut, setTimedOut] = useState(false);
-  const launchStarted = useRef(false);
 
   useEffect(() => {
     initiate();
@@ -114,16 +112,17 @@ export default function RootLayout() {
   }, []);
 
   useEffect(() => {
-    if ((!isReady && !timedOut) || launchStarted.current) return;
-
-    launchStarted.current = true;
-    console.info(
-      `[Startup] RootLayout gate cleared (isReady=${isReady}, timedOut=${timedOut}, hasUser=${Boolean(auth?.user?.id)})`
-    );
-    // Keep the native splash and JS overlay on the same navy background.
-    SplashScreen.hideAsync().catch((e) => {
-      console.warn('[Splash] hideAsync error (non-fatal):', e);
-    });
+    if (isReady || timedOut) {
+      console.info(
+        `[Startup] RootLayout gate cleared (isReady=${isReady}, timedOut=${timedOut}, hasUser=${Boolean(auth?.user?.id)})`
+      );
+      // Swallow any native splash errors — a failure to hide the splash screen
+      // must never crash the app. On iOS a rejected Promise from a native module
+      // can propagate as an unhandled exception and trigger SIGABRT.
+      SplashScreen.hideAsync().catch((e) => {
+        console.warn('[Splash] hideAsync error (non-fatal):', e);
+      });
+    }
   }, [isReady, timedOut, auth?.user?.id]);
 
   if (!isReady && !timedOut) {
@@ -240,7 +239,6 @@ export default function RootLayout() {
           {/* Native apps use the Firebase email-code modal. Expo web uses the
               shared sign-in page inside an iframe. */}
           {Platform.OS === 'web' ? <AuthModal /> : <FirebaseAuthModal />}
-          <CrestTransitionOverlay kind="launch" />
         </GestureHandlerRootView>
       </QueryClientProvider>
     </ErrorBoundary>
