@@ -602,9 +602,15 @@ export async function initiatePurchases({
           if (hasActive) {
             setSubscriptionForCurrentCustomer(listenerIdentityVersion, setIsSubscribed, true);
           } else {
-            // Confirm with the server before revoking access. If the check is
-            // unavailable, preserve the current state instead of treating it as false.
-            fetchSubscriptionStatus(setIsSubscribed).catch(() => {});
+            // Confirm with the server before revoking access so a stale or empty
+            // RevenueCat SDK update does not clobber a server-confirmed entitlement.
+            fetchSubscriptionStatus(setIsSubscribed)
+              .then((serverHasAccess) => {
+                if (serverHasAccess === undefined) {
+                  setSubscriptionForCurrentCustomer(listenerIdentityVersion, setIsSubscribed, false);
+                }
+              })
+              .catch(() => {});
           }
         });
       }

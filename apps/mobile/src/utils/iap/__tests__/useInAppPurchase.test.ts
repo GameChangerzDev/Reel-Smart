@@ -201,7 +201,25 @@ describe('initiatePurchases', () => {
     expect(cbs.setIsSubscribed).not.toHaveBeenCalledWith(false);
   });
 
-  test('preserves Premium when the server check for an empty update is unavailable', async () => {
+  test('clears Premium when the server confirms no access after an empty update', async () => {
+    mockGetOfferings.mockResolvedValue(makeOfferings());
+    (global.fetch as jest.Mock).mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({ hasAccess: false }),
+    });
+    const cbs = makeStoreCallbacks();
+    await initiatePurchases(cbs);
+
+    const listener = mockAddCustomerInfoUpdateListener.mock.calls[0][0];
+    listener({ entitlements: { active: {} } });
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(cbs.setIsSubscribed).toHaveBeenCalledWith(false);
+  });
+
+  test('clears Premium when the server check for an empty update is unavailable', async () => {
     mockGetOfferings.mockResolvedValue(makeOfferings());
     (global.fetch as jest.Mock).mockResolvedValue({ ok: false });
     const warning = jest.spyOn(console, 'warn').mockImplementation(() => {});
@@ -212,7 +230,7 @@ describe('initiatePurchases', () => {
     listener({ entitlements: { active: {} } });
     for (let i = 0; i < 6; i++) await Promise.resolve();
 
-    expect(cbs.setIsSubscribed).not.toHaveBeenCalledWith(false);
+    expect(cbs.setIsSubscribed).toHaveBeenCalledWith(false);
     warning.mockRestore();
   });
 
@@ -690,6 +708,18 @@ describe('executeRestore', () => {
     await executeRestore(jest.fn());
 
     expect(calls).toEqual(['invalidate', 'restore']);
+  });
+
+  test('continues restore when invalidating cached customer info fails', async () => {
+    mockInvalidateCustomerInfoCache.mockRejectedValueOnce(new Error('cache unavailable'));
+    mockRestorePurchases.mockResolvedValueOnce({
+      entitlements: { active: { premium: {} } },
+    });
+
+    const result = await executeRestore(jest.fn());
+
+    expect(mockRestorePurchases).toHaveBeenCalledTimes(1);
+    expect(result.success).toBe(true);
   });
 
   test('uses the CustomerInfo returned directly by the RevenueCat SDK', async () => {
