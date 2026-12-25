@@ -24,6 +24,7 @@ import {
   mockLogOut,
   mockPurchasePackage,
   mockRestorePurchases,
+  mockInvalidateCustomerInfoCache,
 } from './__mocks__/react-native-purchases';
 
 jest.mock('react-native-purchases', () =>
@@ -181,6 +182,40 @@ describe('initiatePurchases', () => {
     expect(mockAddCustomerInfoUpdateListener).toHaveBeenCalledTimes(1);
   });
 
+  test('checks the server before clearing Premium on an empty customer update', async () => {
+    mockGetOfferings.mockResolvedValue(makeOfferings());
+    (global.fetch as jest.Mock).mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({ hasAccess: true }),
+    });
+    const cbs = makeStoreCallbacks();
+    await initiatePurchases(cbs);
+
+    const listener = mockAddCustomerInfoUpdateListener.mock.calls[0][0];
+    listener({ entitlements: { active: {} } });
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(cbs.setIsSubscribed).toHaveBeenCalledWith(true);
+    expect(cbs.setIsSubscribed).not.toHaveBeenCalledWith(false);
+  });
+
+  test('preserves Premium when the server check for an empty update is unavailable', async () => {
+    mockGetOfferings.mockResolvedValue(makeOfferings());
+    (global.fetch as jest.Mock).mockResolvedValue({ ok: false });
+    const warning = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const cbs = makeStoreCallbacks();
+    await initiatePurchases(cbs);
+
+    const listener = mockAddCustomerInfoUpdateListener.mock.calls[0][0];
+    listener({ entitlements: { active: {} } });
+    for (let i = 0; i < 6; i++) await Promise.resolve();
+
+    expect(cbs.setIsSubscribed).not.toHaveBeenCalledWith(false);
+    warning.mockRestore();
+  });
+
   test('sets isReady true after completion', async () => {
     mockGetOfferings.mockResolvedValue(makeOfferings());
     const cbs = makeStoreCallbacks();
@@ -315,6 +350,9 @@ describe('RevenueCat customer identity', () => {
     );
     const setIsSubscribed = jest.fn();
     const pendingRestore = executeRestore(setIsSubscribed);
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
     const reset = resetRevenueCatCustomer();
 
     resolveRestore({ entitlements: { active: { premium: {} } } });
@@ -639,6 +677,21 @@ describe('executePurchase', () => {
 });
 
 describe('executeRestore', () => {
+  test('refreshes cached customer info before restoring purchases', async () => {
+    const calls: string[] = [];
+    mockInvalidateCustomerInfoCache.mockImplementationOnce(async () => {
+      calls.push('invalidate');
+    });
+    mockRestorePurchases.mockImplementationOnce(async () => {
+      calls.push('restore');
+      return { entitlements: { active: { premium: {} } } };
+    });
+
+    await executeRestore(jest.fn());
+
+    expect(calls).toEqual(['invalidate', 'restore']);
+  });
+
   test('uses the CustomerInfo returned directly by the RevenueCat SDK', async () => {
     const customerInfo = { entitlements: { active: { premium: {} } } };
     mockRestorePurchases.mockResolvedValue(customerInfo);

@@ -596,9 +596,16 @@ export async function initiatePurchases({
           // that crashes the app silently on New Architecture.
           if (!customerInfo) return;
           if (_isIdentifying) return;
-          const hasActive = Object.keys(customerInfo.entitlements.active).length > 0;
+          const listenerIdentityVersion = _customerIdentityVersion;
+          const hasActive = Object.keys(customerInfo.entitlements?.active ?? {}).length > 0;
           console.info(`[IAP] customerInfo update — hasActive=${hasActive}`);
-          setIsSubscribed(hasActive);
+          if (hasActive) {
+            setSubscriptionForCurrentCustomer(listenerIdentityVersion, setIsSubscribed, true);
+          } else {
+            // Confirm with the server before revoking access. If the check is
+            // unavailable, preserve the current state instead of treating it as false.
+            fetchSubscriptionStatus(setIsSubscribed).catch(() => {});
+          }
         });
       }
 
@@ -707,6 +714,9 @@ export async function executeRestore(
     setSubscriptionForCurrentCustomer(identityVersion, setIsSubscribed, value);
 
   try {
+    if (typeof Purchases.invalidateCustomerInfoCache === 'function') {
+      await Purchases.invalidateCustomerInfoCache().catch(() => {});
+    }
     const restoredInfo = await Purchases.restorePurchases();
     if (identityVersion !== _customerIdentityVersion) {
       return { success: false };

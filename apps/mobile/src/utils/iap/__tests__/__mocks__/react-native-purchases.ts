@@ -11,6 +11,7 @@ export const mockLogOut = jest.fn().mockResolvedValue({
 });
 export const mockPurchasePackage = jest.fn();
 export const mockRestorePurchases = jest.fn();
+export const mockInvalidateCustomerInfoCache = jest.fn().mockResolvedValue(undefined);
 
 const Purchases = {
   configure: (...args: any[]) => mockConfigure(...args),
@@ -22,6 +23,7 @@ const Purchases = {
   logOut: (...args: any[]) => mockLogOut(...args),
   purchasePackage: (...args: any[]) => mockPurchasePackage(...args),
   restorePurchases: (...args: any[]) => mockRestorePurchases(...args),
+  invalidateCustomerInfoCache: (...args: any[]) => mockInvalidateCustomerInfoCache(...args),
 };
 
 export default Purchases;
