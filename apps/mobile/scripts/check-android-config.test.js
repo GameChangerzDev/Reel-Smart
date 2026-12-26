@@ -7,6 +7,7 @@ const test = require('node:test');
 
 const {
   validateEasAndroidApplicationIds,
+  validateForcePro,
   validateProductionAppUrl,
   validateProductionPlayStoreApiKey,
 } = require('./check-android-config');
@@ -649,4 +650,32 @@ test('configured EAS pre-install hook rejects mismatched Android IDs before comp
   );
   assert.doesNotMatch(output, new RegExp(mapsKey));
   assert.doesNotMatch(output, /\b(?:gradle|expo\s+prebuild|native compilation)\b/i);
+});
+
+test('refuses to build a release with Pro forced on', () => {
+  for (const platform of ['android', 'ios']) {
+    for (const profile of ['production', 'production-ios', 'play-store-testing', 'play-store-install', '']) {
+      const result = spawnSync(process.execPath, ['scripts/check-android-config.js'], {
+        cwd: mobileRoot,
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          EAS_BUILD_PLATFORM: platform,
+          EAS_BUILD_PROFILE: profile,
+          EXPO_PUBLIC_FORCE_PRO: 'true',
+        },
+      });
+
+      assert.equal(result.status, 1, `${platform} ${profile}`);
+      assert.match(result.stderr, /EXPO_PUBLIC_FORCE_PRO is "true"/);
+    }
+  }
+});
+
+test('allows forced Pro only in the test profiles', () => {
+  for (const profile of ['preview', 'preview-android', 'android-smoke']) {
+    validateForcePro('true', profile);
+  }
+  validateForcePro('false', 'production');
+  validateForcePro(undefined, 'production');
 });
