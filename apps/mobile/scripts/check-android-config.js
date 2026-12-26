@@ -159,7 +159,28 @@ function validateProductionPlayStoreApiKey(rawKey) {
   return true;
 }
 
+// Only these EAS profiles may ship with every user unlocked as Pro.
+const FORCE_PRO_TEST_PROFILES = ['preview', 'preview-android', 'android-smoke'];
+
+function validateForcePro(forcePro, buildProfile) {
+  if (forcePro === 'true' && !FORCE_PRO_TEST_PROFILES.includes(buildProfile)) {
+    throw new Error(
+      'EXPO_PUBLIC_FORCE_PRO is "true", which would give every user Pro for free. ' +
+        'Unset it or set it to "false" before building.',
+    );
+  }
+}
+
 function main() {
+  // Runs for iOS too, ahead of the Android-only checks.
+  try {
+    validateForcePro(process.env.EXPO_PUBLIC_FORCE_PRO, process.env.EAS_BUILD_PROFILE);
+  } catch (error) {
+    console.error(`Build configuration check failed: ${error.message}`);
+    process.exitCode = 1;
+    return;
+  }
+
   if (process.env.EAS_BUILD_PLATFORM === 'ios') {
     console.log('Skipping Android-only configuration checks for iOS.');
     return;
@@ -275,6 +296,7 @@ if (require.main === module) {
 
 module.exports = {
   validateEasAndroidApplicationIds,
+  validateForcePro,
   validateProductionAppUrl,
   validateProductionPlayStoreApiKey,
 };
