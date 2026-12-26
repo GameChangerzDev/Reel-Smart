@@ -532,7 +532,7 @@ export default function SettingsScreen() {
             icon={<ExternalLink size={18} color="#60A5FA" />}
             label="Terms of Use (EULA)"
             sub="End User License Agreement"
-            onPress={() => openWebPage('https://reel-smart.com/end-user-agreement-eula')}
+            onPress={() => openWebPage('https://reel-smart.com/terms')}
             showDivider
             textColor={colors.text}
             mutedColor={colors.textMuted}
