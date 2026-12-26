@@ -29,6 +29,7 @@ import {
   Star,
 } from 'lucide-react-native';
 import { openURL } from 'expo-linking';
+import { openWebPage } from '@/utils/openWebPage';
 import * as StoreReview from 'expo-store-review';
 import { useAuth } from '@/utils/auth/useAuth';
 import { useInAppPurchase } from '@/utils/iap';
@@ -172,7 +173,7 @@ const MENU_ITEMS = [
         color: '#60A5FA',
         bg: 'rgba(59,130,246,0.25)',
         route: null,
-        action: () => openURL('https://reel-smart.com/privacy-policy'),
+        action: () => openWebPage('https://reel-smart.com/privacy-policy'),
       },
       {
         label: 'Terms of Use',
@@ -181,7 +182,7 @@ const MENU_ITEMS = [
         color: '#60A5FA',
         bg: 'rgba(59,130,246,0.25)',
         route: null,
-        action: () => openURL('https://reel-smart.com/end-user-agreement-eula'),
+        action: () => openWebPage('https://reel-smart.com/end-user-agreement-eula'),
       },
       {
         label: 'Developer & Safety',
@@ -190,7 +191,7 @@ const MENU_ITEMS = [
         color: '#60A5FA',
         bg: 'rgba(59,130,246,0.25)',
         route: null,
-        action: () => openURL('https://reel-smart.com/about'),
+        action: () => openWebPage('https://reel-smart.com/about'),
       },
       {
         label: 'Report Abuse / Block User',
@@ -199,7 +200,7 @@ const MENU_ITEMS = [
         color: '#F87171',
         bg: 'rgba(127,29,29,0.25)',
         route: null,
-        action: () => openURL('https://reel-smart.com/contact'),
+        action: () => openWebPage('https://reel-smart.com/contact'),
       },
       {
         label: 'Request Data Removal',
@@ -208,7 +209,7 @@ const MENU_ITEMS = [
         color: '#F87171',
         bg: 'rgba(127,29,29,0.25)',
         route: null,
-        action: () => openURL('https://reel-smart.com/contact'),
+        action: () => openWebPage('https://reel-smart.com/contact'),
       },
     ],
   },

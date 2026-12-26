@@ -1,5 +1,6 @@
 import React from 'react';
-import { Linking, Platform, Text, TouchableOpacity, View } from 'react-native';
+import { Platform, Text, TouchableOpacity, View } from 'react-native';
+import { openWebPage } from '@/utils/openWebPage';
 import { PRIVACY_URL, TERMS_URL } from '@/utils/paywall';
 
 /** Renewal terms plus Terms of Use and Privacy Policy links. */
@@ -25,7 +26,7 @@ export default function PaywallLegal({
           <TouchableOpacity
             key={url}
             accessibilityRole="link"
-            onPress={() => Linking.openURL(url).catch(() => {})}
+            onPress={() => openWebPage(url)}
             style={{ paddingVertical: 10 }}
           >
             <Text

@@ -32,6 +32,8 @@ jest.mock('react-native', () => {
   };
 });
 
+jest.mock('@/utils/openWebPage', () => ({ openWebPage: jest.fn() }));
+
 jest.mock('expo-router', () => {
   const router = {
     back: jest.fn(),
@@ -482,7 +484,7 @@ describe('plan prices', () => {
     await press(findButtonContaining(renderer, 'Terms of Use'));
     await press(findButtonContaining(renderer, 'Privacy Policy'));
 
-    expect(mockReactNative.Linking.openURL.mock.calls).toEqual([
+    expect(jest.requireMock('@/utils/openWebPage').openWebPage.mock.calls).toEqual([
       ['https://reel-smart.com/terms'],
       ['https://reel-smart.com/privacy-policy'],
     ]);

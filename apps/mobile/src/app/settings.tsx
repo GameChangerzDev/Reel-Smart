@@ -23,6 +23,7 @@ import {
   SlidersHorizontal,
 } from 'lucide-react-native';
 import { openURL } from 'expo-linking';
+import { openWebPage } from '@/utils/openWebPage';
 // ⚠️ DO NOT restore a static top-level import of react-native-google-mobile-ads here.
 // A static import crashes the screen before React renders if the native module fails.
 // Use dynamic import inside handlers instead (same pattern as _layout.tsx initAds).
@@ -521,7 +522,7 @@ export default function SettingsScreen() {
             icon={<ExternalLink size={18} color="#60A5FA" />}
             label="Privacy Policy"
             sub="How we handle your data"
-            onPress={() => openURL('https://reel-smart.com/privacy-policy')}
+            onPress={() => openWebPage('https://reel-smart.com/privacy-policy')}
             showDivider
             textColor={colors.text}
             mutedColor={colors.textMuted}
@@ -531,7 +532,7 @@ export default function SettingsScreen() {
             icon={<ExternalLink size={18} color="#60A5FA" />}
             label="Terms of Use (EULA)"
             sub="End User License Agreement"
-            onPress={() => openURL('https://reel-smart.com/end-user-agreement-eula')}
+            onPress={() => openWebPage('https://reel-smart.com/end-user-agreement-eula')}
             showDivider
             textColor={colors.text}
             mutedColor={colors.textMuted}
@@ -541,7 +542,7 @@ export default function SettingsScreen() {
             icon={<ExternalLink size={18} color="#60A5FA" />}
             label="Developer & Safety"
             sub="About the team and safety info"
-            onPress={() => openURL('https://reel-smart.com/about')}
+            onPress={() => openWebPage('https://reel-smart.com/about')}
             textColor={colors.text}
             mutedColor={colors.textMuted}
             border={cardBorder}
