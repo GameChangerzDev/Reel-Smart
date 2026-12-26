@@ -125,18 +125,6 @@ export default function PaywallScreen() {
   // Timeout ref — fires after OFFERINGS_WAIT_TIMEOUT_MS if packages never arrive
   const offeringsTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // ── Set RevenueCat subscriber email attribute for profile sync ────────────
-  useEffect(() => {
-    if (!auth?.user?.email || Platform.OS === 'web') return;
-    import('react-native-purchases')
-      .then(({ default: Purchases }) => {
-        Purchases.setAttributes({ email: auth.user.email })
-          .then(() => console.log('[Paywall] RevenueCat email attribute set:', auth.user.email))
-          .catch((e: unknown) => console.warn('[Paywall] Could not set RC email attribute:', e));
-      })
-      .catch(() => {});
-  }, [auth?.user?.email]);
-
   useEffect(() => {
     Animated.parallel([
       Animated.timing(fadeAnim, { toValue: 1, duration: 400, useNativeDriver: true }),

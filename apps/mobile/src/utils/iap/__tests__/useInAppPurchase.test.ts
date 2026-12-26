@@ -22,6 +22,7 @@ import {
   mockAddCustomerInfoUpdateListener,
   mockLogIn,
   mockLogOut,
+  mockSetAttributes,
   mockPurchasePackage,
   mockRestorePurchases,
   mockInvalidateCustomerInfoCache,
@@ -356,6 +357,43 @@ describe('RevenueCat customer identity', () => {
     await reset;
     expect(setIsSubscribed.mock.calls).toEqual([[false]]);
     expect(mockLogOut).toHaveBeenCalledTimes(1);
+  });
+
+  test('tags the email only after logIn succeeds', async () => {
+    mockGetOfferings.mockResolvedValue(makeOfferings());
+    await initiatePurchases(makeStoreCallbacks());
+    mockSetAttributes.mockClear();
+
+    let resolveLogin!: (value: any) => void;
+    mockLogIn.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveLogin = resolve;
+        })
+    );
+    const pendingLogin = identifyRevenueCatUser('angler-a', jest.fn(), 'a@example.com');
+    for (let i = 0; i < 5; i++) await Promise.resolve();
+    expect(mockSetAttributes).not.toHaveBeenCalled();
+
+    resolveLogin({ customerInfo: { entitlements: { active: {} } } });
+    await pendingLogin;
+    expect(mockSetAttributes).toHaveBeenCalledWith({
+      $email: 'a@example.com',
+      email: 'a@example.com',
+    });
+  });
+
+  test('does not tag the email when logIn fails', async () => {
+    mockGetOfferings.mockResolvedValue(makeOfferings());
+    await initiatePurchases(makeStoreCallbacks());
+    mockSetAttributes.mockClear();
+    mockLogIn.mockRejectedValueOnce(new Error('offline'));
+    const warning = jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+    await identifyRevenueCatUser('angler-a', jest.fn(), 'a@example.com');
+
+    expect(mockSetAttributes).not.toHaveBeenCalled();
+    warning.mockRestore();
   });
 
   test('does not apply a pending restore after the account changes', async () => {
