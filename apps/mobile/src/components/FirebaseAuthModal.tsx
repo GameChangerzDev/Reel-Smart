@@ -1,4 +1,4 @@
-import { Image } from 'expo-image';
+import ReelSmartAnimatedMark from '@/components/ReelSmartAnimatedMark';
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -19,7 +19,6 @@ import { identifyRevenueCatUser, useInAppPurchaseStore } from '@/utils/iap';
 
 const TEAL = '#2DD4BF';
 const BG = '#040B1C';
-const LOGO_SOURCE = require('../../assets/images/brand/reel-smart-transparent.png');
 
 type Step = 'email' | 'code';
 
@@ -135,7 +134,7 @@ export default function FirebaseAuthModal() {
             <Text style={{ color: '#fff', fontSize: 24, lineHeight: 26 }}>×</Text>
           </TouchableOpacity>
 
-          <Image source={LOGO_SOURCE} style={{ width: 76, height: 76 }} contentFit="contain" />
+          <ReelSmartAnimatedMark size={120} theme="dark" />
           <Text
             style={{
               marginTop: 20,

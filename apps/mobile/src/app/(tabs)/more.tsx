@@ -181,7 +181,7 @@ const MENU_ITEMS = [
         color: '#60A5FA',
         bg: 'rgba(59,130,246,0.25)',
         route: null,
-        action: () => openURL('https://reel-smart.com/end-user-agreement-eula'),
+        action: () => openURL('https://reel-smart.com/terms'),
       },
       {
         label: 'Developer & Safety',
