@@ -451,7 +451,8 @@ export async function resetRevenueCatCustomer(): Promise<void> {
 
 export async function identifyRevenueCatUser(
   userId: string,
-  setIsSubscribed: (v: boolean) => void
+  setIsSubscribed: (v: boolean) => void,
+  email?: string | null
 ) {
   // Don't let RevenueCat override the test unlock with hasActive=false.
   if (UNLOCK_FOR_TESTING) return true;
@@ -496,6 +497,16 @@ export async function identifyRevenueCatUser(
         `[IAP] logIn complete — entitlements: ${hasActive ? activeKeys.join(', ') : 'none'}`
       );
       setIsSubscribed(hasActive);
+
+      // Tag only after logIn succeeds, inside the same queued step, so the email
+      // cannot land on the previous customer's record.
+      if (email) {
+        try {
+          await Purchases.setAttributes({ $email: email, email });
+        } catch (error) {
+          console.warn('[IAP] RevenueCat: failed to set the email attribute:', error);
+        }
+      }
       return hasActive;
     });
   } catch (error) {

@@ -73,17 +73,9 @@ export default function FirebaseAuthModal() {
     try {
       const session = await finishFirebaseEmailCode(email, code.trim());
       setAuth(session);
-      await identifyRevenueCatUser(session.user.id, setIsSubscribed).catch(() => {});
-      if (Platform.OS !== 'web') {
-        import('react-native-purchases')
-          .then(({ default: Purchases }) =>
-            Purchases.setAttributes({
-              $email: session.user.email,
-              email: session.user.email,
-            })
-          )
-          .catch(() => {});
-      }
+      await identifyRevenueCatUser(session.user.id, setIsSubscribed, session.user.email).catch(
+        () => {}
+      );
       close();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not verify the code. Try again.');

@@ -9,6 +9,7 @@ export const mockLogIn = jest
 export const mockLogOut = jest.fn().mockResolvedValue({
   entitlements: { active: {} },
 });
+export const mockSetAttributes = jest.fn().mockResolvedValue(undefined);
 export const mockPurchasePackage = jest.fn();
 export const mockRestorePurchases = jest.fn();
 
@@ -20,6 +21,7 @@ const Purchases = {
   addCustomerInfoUpdateListener: (...args: any[]) => mockAddCustomerInfoUpdateListener(...args),
   logIn: (...args: any[]) => mockLogIn(...args),
   logOut: (...args: any[]) => mockLogOut(...args),
+  setAttributes: (...args: any[]) => mockSetAttributes(...args),
   purchasePackage: (...args: any[]) => mockPurchasePackage(...args),
   restorePurchases: (...args: any[]) => mockRestorePurchases(...args),
 };

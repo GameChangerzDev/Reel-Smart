@@ -77,26 +77,11 @@ export default function RootLayout() {
   // so by the time auth resolves this is always safe.
   useEffect(() => {
     if (auth?.user?.id) {
-      identifyRevenueCatUser(auth.user.id, setIsSubscribed).catch((e) =>
+      identifyRevenueCatUser(auth.user.id, setIsSubscribed, auth.user.email).catch((e) =>
         console.warn('[IAP] identifyRevenueCatUser error (non-fatal):', e)
       );
     }
-  }, [auth?.user?.id, setIsSubscribed]);
-
-  // Tag the RevenueCat subscriber with the verified account email for cross-platform entitlement sync.
-  // This runs when the app launches with a persisted session (already signed in),
-  // complementing the email tagging done after a fresh Firebase sign-in.
-  useEffect(() => {
-    if (!auth?.user?.email || Platform.OS === 'web') return;
-    import('react-native-purchases')
-      .then(({ default: Purchases }) =>
-        Purchases.setAttributes({
-          $email: auth.user.email,
-          email: auth.user.email,
-        })
-      )
-      .catch(() => {});
-  }, [auth?.user?.email]);
+  }, [auth?.user?.id, auth?.user?.email, setIsSubscribed]);
 
   // ── Android background GPS is no longer supported ────────────────────────
   // Stop a task left active by an older installation after upgrading to a
