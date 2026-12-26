@@ -556,6 +556,20 @@ describe('leaving the paywall with no previous screen', () => {
     expect(mockPurchases.trackCustomPaywallImpression).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['paywall', <PaywallScreen key="p" />],
+    ['upgrade sheet', <UpgradeSheet key="s" visible onClose={jest.fn()} />],
+  ])('offers no card payment on the Android %s', async (_name, element) => {
+    mockReactNative.Platform.OS = 'android';
+    const loaded = await renderWith([annual()], element);
+    expect(allText(loaded)).not.toMatch(/pay with card|Stripe/i);
+
+    mockGetAvailableSubscriptions.mockReturnValue([]);
+    const unavailable = await renderWithUnavailablePlans(element);
+    expect(findButtonContaining(unavailable, 'Not now')).toBeTruthy();
+    expect(allText(unavailable)).not.toMatch(/pay with card|Stripe/i);
+  });
+
   it('offers Retry and Not now on iOS when plans cannot load, with no card payment', async () => {
     mockGetAvailableSubscriptions.mockReturnValue([]);
     const renderer = await renderWithUnavailablePlans(<PaywallScreen />);

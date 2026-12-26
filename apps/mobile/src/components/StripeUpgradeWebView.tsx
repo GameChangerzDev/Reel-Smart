@@ -18,6 +18,7 @@
  *  2. { type: 'PURCHASE_SUCCESS' }
  *     Stripe checkout completed. Mark subscribed, sync to server, close.
  */
+import { STRIPE_IN_APP_ENABLED } from '@/utils/paywall';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -58,7 +59,7 @@ export default function StripeUpgradeWebView({
   // Apple App Store Guideline 3.1.1 requires all digital content purchases
   // on iOS to use Apple's in-app purchase system. This component is only
   // rendered on Android where Google Play allows alternative payment methods.
-  if (Platform.OS !== 'android') {
+  if (Platform.OS !== 'android' || !STRIPE_IN_APP_ENABLED) {
     return null;
   }
 

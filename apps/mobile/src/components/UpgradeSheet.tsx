@@ -33,6 +33,7 @@ import { useAuthStore } from '@/utils/auth/store';
 import StripeUpgradeWebView from '@/components/StripeUpgradeWebView';
 import PaywallLegal from '@/components/PaywallLegal';
 import {
+  STRIPE_IN_APP_ENABLED,
   annualPerMonth,
   annualSavingsPercent,
   chargeSummary,
@@ -368,7 +369,7 @@ export default function UpgradeSheet({
               </>
             )}
           </TouchableOpacity>
-          {Platform.OS === 'android' && (
+          {Platform.OS === 'android' && STRIPE_IN_APP_ENABLED && (
             <TouchableOpacity
               onPress={() => {
                 onClose();
@@ -399,11 +400,9 @@ export default function UpgradeSheet({
               </View>
             </TouchableOpacity>
           )}
-          {Platform.OS !== 'android' && (
-            <TouchableOpacity onPress={onClose} style={{ paddingVertical: 10, paddingHorizontal: 16 }}>
-              <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '700' }}>Not now</Text>
-            </TouchableOpacity>
-          )}
+          <TouchableOpacity onPress={onClose} style={{ paddingVertical: 10, paddingHorizontal: 16 }}>
+            <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '700' }}>Not now</Text>
+          </TouchableOpacity>
         </View>
       );
     }
@@ -583,7 +582,7 @@ export default function UpgradeSheet({
             {chargeLine ? <Text style={styles.chargeLine}>{chargeLine}</Text> : null}
 
             {/* Android secondary Stripe option (when Play Billing loads OK) */}
-            {Platform.OS === 'android' && planState === 'ready' && (
+            {Platform.OS === 'android' && STRIPE_IN_APP_ENABLED && planState === 'ready' && (
               <TouchableOpacity
                 onPress={() => {
                   onClose();

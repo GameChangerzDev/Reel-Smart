@@ -6,6 +6,10 @@ import Purchases from 'react-native-purchases';
 export const TERMS_URL = 'https://reel-smart.com/terms';
 export const PRIVACY_URL = 'https://reel-smart.com/privacy-policy';
 
+// Google Play restricts selling an in-app subscription through our own card checkout.
+// Turn this on only after enrolling in one of Google's alternative billing programs.
+export const STRIPE_IN_APP_ENABLED = false;
+
 export type Plan = 'annual' | 'monthly';
 
 export function findAnnualPkg(packages: any[]) {

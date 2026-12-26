@@ -37,6 +37,7 @@ import StripeUpgradeWebView from '@/components/StripeUpgradeWebView';
 import CoralBackground from '@/components/CoralBackground';
 import PaywallLegal from '@/components/PaywallLegal';
 import {
+  STRIPE_IN_APP_ENABLED,
   annualPerMonth,
   annualSavingsPercent,
   chargeSummary,
@@ -454,7 +455,7 @@ export default function PaywallScreen() {
           </TouchableOpacity>
 
           {/* Android Stripe fallback — primary CTA when Play fails */}
-          {Platform.OS === 'android' && (
+          {Platform.OS === 'android' && STRIPE_IN_APP_ENABLED && (
             <TouchableOpacity
               onPress={() => setShowStripeSheet(true)}
               style={{
@@ -483,11 +484,9 @@ export default function PaywallScreen() {
             </TouchableOpacity>
           )}
 
-          {Platform.OS !== 'android' && (
-            <TouchableOpacity onPress={leave} style={{ paddingVertical: 10, paddingHorizontal: 16 }}>
-              <Text style={{ color: colors.cardText, fontSize: 14, fontWeight: '700' }}>Not now</Text>
-            </TouchableOpacity>
-          )}
+          <TouchableOpacity onPress={leave} style={{ paddingVertical: 10, paddingHorizontal: 16 }}>
+            <Text style={{ color: colors.cardText, fontSize: 14, fontWeight: '700' }}>Not now</Text>
+          </TouchableOpacity>
         </View>
       );
     }
@@ -654,7 +653,7 @@ export default function PaywallScreen() {
           ) : null}
 
           {/* Pay with Card — secondary option for Android when Play works */}
-          {Platform.OS === 'android' && planState === 'ready' && (
+          {Platform.OS === 'android' && STRIPE_IN_APP_ENABLED && planState === 'ready' && (
             <TouchableOpacity
               onPress={() => setShowStripeSheet(true)}
               style={{
