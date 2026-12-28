@@ -8,6 +8,7 @@
  * Safe to change: the Stack routes, QueryClient config, splash behavior, the
  * wrapping providers, or to add nested providers around <Stack>.
  */
+import '@/localization/i18n';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { useAuth } from '@/utils/auth/useAuth';
 import { AuthModal } from '@/utils/auth/useAuthModal';

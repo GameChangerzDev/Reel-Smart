@@ -23,6 +23,7 @@ module.exports = {
     // and TestFlight. Changing it would create a brand-new app in ASC.
     bundleIdentifier: 'com.reel-smart.reel-smartai',
     infoPlist: {
+      CFBundleAllowMixedLocalizations: true,
       ITSAppUsesNonExemptEncryption: false,
       // Google Mobile Ads SDK checks for GADApplicationIdentifier at binary
       // load time (via +load methods) before any JS executes. Without this key
@@ -160,7 +161,19 @@ module.exports = {
       },
     },
   },
+  locales: {
+    'en-US': './locales/en-US.json',
+  },
   plugins: [
+    [
+      'expo-localization',
+      {
+        supportedLocales: {
+          ios: ['en'],
+          android: ['en'],
+        },
+      },
+    ],
     [
       'expo-router',
       {

@@ -9,6 +9,7 @@ import {
   AppState,
   AppStateStatus,
   Linking,
+  Platform,
 } from 'react-native';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -26,6 +27,7 @@ import {
   AlertCircle,
 } from 'lucide-react-native';
 import { useInAppPurchase } from '@/utils/iap';
+import { useTranslation } from 'react-i18next';
 import LogoBadge from '@/components/LogoBadge';
 import UpgradeSheet from '@/components/UpgradeSheet';
 import CoralBackground, { AnimatedFishOverlay } from '@/components/CoralBackground';
@@ -115,6 +117,7 @@ function formatTime(unix: number) {
 
 export default function ConditionsScreen() {
   const insets = useSafeAreaInsets();
+  const { t } = useTranslation('common');
   const { isDark, colors } = useTheme();
   const [weather, setWeather] = useState<any>(null);
   const [moon, setMoon] = useState<any>(null);
@@ -126,6 +129,7 @@ export default function ConditionsScreen() {
   const { isSubscribed } = useInAppPurchase();
   const [showUpgrade, setShowUpgrade] = useState(false);
   const [upgradeTitle, setUpgradeTitle] = useState('Unlock Reel-Smart Pro');
+  const showDetailedProSections = Platform.OS !== 'ios' || isSubscribed;
 
   // Throttle: don't refetch more than once per 5 minutes unless forced
   const lastFetchRef = useRef<number>(0);
@@ -594,8 +598,74 @@ export default function ConditionsScreen() {
               </View>
             )}
 
+            {Platform.OS === 'ios' && !isSubscribed && (
+              <View
+                style={{
+                  marginHorizontal: 16,
+                  marginTop: 22,
+                  padding: 18,
+                  backgroundColor: colors.card,
+                  borderRadius: 16,
+                  borderWidth: 1,
+                  borderColor: isDark ? 'rgba(245,158,11,0.55)' : 'rgba(138,91,0,0.3)',
+                  shadowColor: '#F59E0B',
+                  shadowOffset: { width: 0, height: 0 },
+                  shadowOpacity: 0.24,
+                  shadowRadius: 14,
+                  elevation: 6,
+                }}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                  <Image
+                    source={{ uri: PRO_BADGE_URL }}
+                    style={{ width: 20, height: 20 }}
+                    contentFit="contain"
+                  />
+                  <Text style={{ color: colors.cardText, fontSize: 16, fontWeight: '800' }}>
+                    {t('conditions.proOffer.title')}
+                  </Text>
+                </View>
+                <Text style={{ color: colors.cardTextMuted, fontSize: 13, lineHeight: 19, marginBottom: 12 }}>
+                  {t('conditions.proOffer.description')}
+                </Text>
+                <View style={{ gap: 8, marginBottom: 16 }}>
+                  {[
+                    { id: 'forecast', label: t('conditions.proOffer.forecast') },
+                    { id: 'tides', label: t('conditions.proOffer.tides') },
+                    { id: 'moon', label: t('conditions.proOffer.moon') },
+                  ].map((feature) => (
+                    <View key={feature.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
+                      <Text style={{ color: '#F59E0B', fontSize: 14, fontWeight: '900' }}>✓</Text>
+                      <Text style={{ color: colors.cardText, fontSize: 13, flex: 1 }}>{feature.label}</Text>
+                    </View>
+                  ))}
+                </View>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel={t('conditions.proOffer.viewPlans')}
+                  onPress={() => {
+                    setUpgradeTitle(t('conditions.proOffer.sheetTitle'));
+                    setShowUpgrade(true);
+                  }}
+                  style={{
+                    backgroundColor: 'rgba(245,158,11,0.18)',
+                    borderRadius: 999,
+                    paddingHorizontal: 20,
+                    paddingVertical: 12,
+                    borderWidth: 1,
+                    borderColor: 'rgba(245,158,11,0.5)',
+                    alignItems: 'center',
+                  }}
+                >
+                  <Text style={{ color: isDark ? '#FCD34D' : '#8A5B00', fontSize: 14, fontWeight: '800' }}>
+                    {t('conditions.proOffer.viewPlans')}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            )}
+
             {/* 7-day forecast */}
-            {weather?.daily?.length > 0 && (
+            {weather?.daily?.length > 0 && showDetailedProSections && (
               <View style={{ marginHorizontal: 16, marginTop: 22 }}>
                 {/* Section header with Reel-Smart Pro pill */}
                 <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}>
@@ -709,7 +779,8 @@ export default function ConditionsScreen() {
             )}
 
             {/* Tides */}
-            <View style={{ marginHorizontal: 16, marginTop: 22 }}>
+            {showDetailedProSections && (
+              <View style={{ marginHorizontal: 16, marginTop: 22 }}>
               {/* Section header with Reel-Smart Pro pill */}
               <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}>
                 <Text style={[styles.sectionLabel, { color: colors.teal, marginBottom: 0, flex: 1 }]}>
@@ -869,10 +940,11 @@ export default function ConditionsScreen() {
               ) : (
                 <ProSectionGate title="Live Tide Predictions" />
               )}
-            </View>
+              </View>
+            )}
 
             {/* Moon */}
-            {moon && (
+            {moon && showDetailedProSections && (
               <View style={{ marginHorizontal: 16, marginTop: 22 }}>
                 {/* Section header with Reel-Smart Pro pill */}
                 <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}>

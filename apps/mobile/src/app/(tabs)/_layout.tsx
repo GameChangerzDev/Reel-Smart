@@ -1,11 +1,13 @@
 import { Tabs } from 'expo-router';
 import { Home, Map as MapIcon, Camera, CloudSun, Settings } from 'lucide-react-native';
 import { View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { useTheme } from '@/utils/useTheme';
 
 const ICON_SIZE = 22;
 
 export default function TabLayout() {
+  const { t } = useTranslation('common');
   const { isDark, colors } = useTheme();
 
   const tabBarBg = isDark ? 'rgba(6,14,32,0.96)' : colors.headerBg;
@@ -32,21 +34,21 @@ export default function TabLayout() {
       <Tabs.Screen
         name="home"
         options={{
-          title: 'Home',
+          title: t('navigation.home'),
           tabBarIcon: ({ color }) => <Home size={ICON_SIZE} color={color} />,
         }}
       />
       <Tabs.Screen
         name="map"
         options={{
-          title: 'Map',
+          title: t('navigation.map'),
           tabBarIcon: ({ color }) => <MapIcon size={ICON_SIZE} color={color} />,
         }}
       />
       <Tabs.Screen
         name="identify"
         options={{
-          title: 'Identify',
+          title: t('navigation.identify'),
           tabBarIcon: ({ focused }) => (
             <View
               style={{
@@ -73,14 +75,14 @@ export default function TabLayout() {
       <Tabs.Screen
         name="conditions"
         options={{
-          title: 'Conditions',
+          title: t('navigation.conditions'),
           tabBarIcon: ({ color }) => <CloudSun size={ICON_SIZE} color={color} />,
         }}
       />
       <Tabs.Screen
         name="settings-tab"
         options={{
-          title: 'Settings',
+          title: t('navigation.settings'),
           tabBarIcon: ({ color }) => <Settings size={ICON_SIZE} color={color} />,
         }}
       />

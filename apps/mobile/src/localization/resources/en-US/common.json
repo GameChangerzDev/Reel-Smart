@@ -1,0 +1,20 @@
+{
+  "navigation": {
+    "home": "Home",
+    "map": "Map",
+    "identify": "Identify",
+    "conditions": "Conditions",
+    "settings": "Settings"
+  },
+  "conditions": {
+    "proOffer": {
+      "title": "Conditions Pro",
+      "description": "Unlock these fishing conditions with Reel-Smart Pro:",
+      "forecast": "7-day fishing forecast",
+      "tides": "Live tide predictions",
+      "moon": "Moon phase and solunar feeding times",
+      "viewPlans": "View Pro Plans",
+      "sheetTitle": "Unlock Conditions Pro"
+    }
+  }
+}

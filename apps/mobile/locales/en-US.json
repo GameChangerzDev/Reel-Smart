@@ -1,0 +1,12 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "Reel-Smart",
+    "NSUserTrackingUsageDescription": "This app uses your activity data to show you personalized ads and improve your experience. Your privacy is important to us.",
+    "NSLocationWhenInUseUsageDescription": "Reel-Smart uses your location to detect freshwater vs saltwater, show nearby fish species, provide live weather and tide conditions, and tag your catches with GPS coordinates.",
+    "NSLocationAlwaysAndWhenInUseUsageDescription": "Reel-Smart uses your location in the background to continuously update your fishing map, log accurate GPS coordinates for each catch, and refresh nearby species data as you move to new fishing spots.",
+    "NSLocationAlwaysUsageDescription": "Reel-Smart uses your location in the background to keep your fishing map, catch GPS tags, and nearby species updated while you fish.",
+    "NSCameraUsageDescription": "We need camera access to photograph your catch so AI can identify the fish species.",
+    "NSPhotoLibraryUsageDescription": "We need photo library access so you can upload catch photos for AI fish identification.",
+    "NSPhotoLibraryAddUsageDescription": "We need photo library access to save your catch photos."
+  }
+}

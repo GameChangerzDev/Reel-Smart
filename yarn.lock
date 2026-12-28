@@ -8250,6 +8250,18 @@ __metadata:
   languageName: node
   linkType: hard
 
+"expo-localization@npm:~57.0.2":
+  version: 57.0.2
+  resolution: "expo-localization@npm:57.0.2"
+  dependencies:
+    rtl-detect: "npm:^1.0.2"
+  peerDependencies:
+    expo: "*"
+    react: "*"
+  checksum: 10c0/52f89630e9e378b4673956355e8f90c153cab5ff7343b3f7f1564e5c9ea3603540cdd12852d70741b016db9c10138a188ab03405b03ed51b81d8c820b6934c4d
+  languageName: node
+  linkType: hard
+
 "expo-location@npm:~15.1.1":
   version: 15.1.1
   resolution: "expo-location@npm:15.1.1"
@@ -9467,6 +9479,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"html-parse-stringify@npm:^4.0.1":
+  version: 4.0.1
+  resolution: "html-parse-stringify@npm:4.0.1"
+  checksum: 10c0/8d7267acbc8b70a50096176e28ba491af89fb31613b6a062bce4b8201b2703fd652bedfbe0db6efe90145379c89524a3319b1b58b8c96a72779b0f49e4c2c180
+  languageName: node
+  linkType: hard
+
 "html-to-image@npm:1.11.13":
   version: 1.11.13
   resolution: "html-to-image@npm:1.11.13"
@@ -9553,6 +9572,18 @@ __metadata:
   version: 1.1.0
   resolution: "hyphenate-style-name@npm:1.1.0"
   checksum: 10c0/bfe88deac2414a41a0d08811e277c8c098f23993d6a1eb17f14a0f11b54c4d42865a63d3cfe1914668eefb9a188e2de58f38b55a179a238fd1fef606893e194f
+  languageName: node
+  linkType: hard
+
+"i18next@npm:27.2.17":
+  version: 27.2.17
+  resolution: "i18next@npm:27.2.17"
+  peerDependencies:
+    typescript: ^5 || ^6 || ^7
+  peerDependenciesMeta:
+    typescript:
+      optional: true
+  checksum: 10c0/dca94c982011c1c29dfe9a325ad82e236761c9020cb0d45896aa011b94f4440e60d57a85273b458dc1fe97ba4284d907454d22a073a4e42f2da4c7c5eacba537
   languageName: node
   linkType: hard
 
@@ -11752,6 +11783,7 @@ __metadata:
     expo-image-picker: "npm:~57.0.22"
     expo-linear-gradient: "npm:~57.0.2"
     expo-linking: "npm:~57.0.14"
+    expo-localization: "npm:~57.0.2"
     expo-location: "npm:~57.0.24"
     expo-mcp: "npm:~0.2.1"
     expo-modules-core: "npm:~57.0.26"
@@ -11770,6 +11802,7 @@ __metadata:
     expo-web-browser: "npm:~57.0.3"
     firebase: "npm:^13.5.1"
     html-to-image: "npm:1.11.13"
+    i18next: "npm:27.2.17"
     jest: "npm:29.7.0"
     jest-expo: "npm:~57.0.6"
     lodash: "npm:^4.18.1"
@@ -11780,6 +11813,7 @@ __metadata:
     postcss: "npm:8.5.23"
     react: "npm:19.2.3"
     react-dom: "npm:19.2.3"
+    react-i18next: "npm:18.0.0"
     react-native: "npm:0.86.3"
     react-native-calendars: "https://codeload.github.com/craftworkco/react-native-calendars/tar.gz/ae19e2af74ecdb29d6117ca41fbf41977a10cc23"
     react-native-gesture-handler: "npm:~2.32.0"
@@ -13043,6 +13077,22 @@ __metadata:
   languageName: node
   linkType: hard
 
+"react-i18next@npm:18.0.0":
+  version: 18.0.0
+  resolution: "react-i18next@npm:18.0.0"
+  dependencies:
+    html-parse-stringify: "npm:^4.0.1"
+  peerDependencies:
+    i18next: ">= 27.0.0"
+    react: ">= 18.0.0"
+    typescript: ^5 || ^6 || ^7
+  peerDependenciesMeta:
+    typescript:
+      optional: true
+  checksum: 10c0/bcc02a3eac762ed1e419fcd45f010e78e952ddf4d2632610593da1539d5f5347ef9fa5d602df036f1e5ac3e8e813e59c2c29a4c4f89ccb8a024ef32369959acc
+  languageName: node
+  linkType: hard
+
 "react-is@npm:^16.13.1, react-is@npm:^16.7.0":
   version: 16.13.1
   resolution: "react-is@npm:16.13.1"
@@ -13855,6 +13905,13 @@ __metadata:
     parseurl: "npm:^1.3.3"
     path-to-regexp: "npm:^8.0.0"
   checksum: 10c0/47f2fb666f468ad63457b5b5b68c11e520b9c9ed75d80dfdc650c2a1b895a1f695b103e743bb1de825ed76f7901aea99e507129831e326cfe205f7497e978180
+  languageName: node
+  linkType: hard
+
+"rtl-detect@npm:^1.0.2":
+  version: 1.1.2
+  resolution: "rtl-detect@npm:1.1.2"
+  checksum: 10c0/1b92888aafca1593314f837e83fdf02eb208faae3e713ab87c176804728efd3b1980d53b64f65f1fa593348087e852c5cd729b7b9372950f6e9b7be489afc0ca
   languageName: node
   linkType: hard
 
