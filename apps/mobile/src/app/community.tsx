@@ -200,7 +200,7 @@ function CatchCard({
   onRefresh,
 }: {
   item: FeedItem;
-  onLike: (id: number) => void;
+  onLike: (item: FeedItem) => void;
   onComment: (item: FeedItem) => void;
   colors: any;
   isDark: boolean;
@@ -318,7 +318,7 @@ function CatchCard({
         <LikeButton
           liked={item.viewer_liked}
           count={item.like_count}
-          onPress={() => onLike(item.id)}
+          onPress={() => onLike(item)}
           colors={colors}
         />
         <TouchableOpacity
@@ -354,7 +354,7 @@ function TipCard({
   onRefresh,
 }: {
   item: FeedItem;
-  onLike: (id: number) => void;
+  onLike: (item: FeedItem) => void;
   onComment: (item: FeedItem) => void;
   colors: any;
   isDark: boolean;
@@ -435,7 +435,7 @@ function TipCard({
         <LikeButton
           liked={item.viewer_liked}
           count={item.like_count}
-          onPress={() => onLike(item.id)}
+          onPress={() => onLike(item)}
           colors={colors}
         />
         <TouchableOpacity
@@ -647,7 +647,7 @@ function CommentSheet({
                                 currentUserId,
                                 () => {
                                   // Refresh comments after blocking
-                                  fetchComments();
+                                  load();
                                 }
                               )
                             }
@@ -1417,7 +1417,7 @@ export default function CommunityScreen() {
                 colors={colors}
                 isDark={isDark}
                 currentUserId={userId}
-                onRefresh={fetchFeed}
+                onRefresh={() => fetchFeed(activeTab, true)}
               />
             ) : (
               <TipCard
@@ -1427,7 +1427,7 @@ export default function CommunityScreen() {
                 colors={colors}
                 isDark={isDark}
                 currentUserId={userId}
-                onRefresh={fetchFeed}
+                onRefresh={() => fetchFeed(activeTab, true)}
               />
             )
           }

@@ -333,7 +333,7 @@ const styles = StyleSheet.create({
   stripeBadgeText: { fontSize: 11, color: '#2DD4BF', fontWeight: '700' },
   webView: { flex: 1, backgroundColor: '#04080d' },
   loadingOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: '#04080d',
     alignItems: 'center',
     justifyContent: 'center',
@@ -343,7 +343,7 @@ const styles = StyleSheet.create({
   loadingText: { color: 'rgba(165,243,252,0.65)', fontSize: 14, fontWeight: '600' },
   loadingSubText: { color: 'rgba(165,243,252,0.35)', fontSize: 12 },
   errorOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: '#04080d',
     alignItems: 'center',
     justifyContent: 'center',

@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Camera, Upload, MapPin, Fish, Ruler, Weight, RefreshCw } from 'lucide-react-native';
 import useUpload from '@/utils/useUpload';
 import { getLocation } from '@/utils/useLocation';
+import { getNearbySpeciesFallback, hasCoordinates } from '@/utils/nearbySpecies';
 import {
   launchImageLibraryAsync,
   launchCameraAsync,
@@ -61,6 +62,7 @@ export default function IdentifyScreen() {
   const [nearbyLoading, setNearbyLoading] = useState(false);
   const [nearbyError, setNearbyError] = useState('');
   const [nearbyWaterType, setNearbyWaterType] = useState<string>('');
+  const [nearbyFallback, setNearbyFallback] = useState(false);
   const nearbyFetchedForRef = useRef<string>(''); // tracks lat,lng key to avoid re-fetch
 
   const appStateRef = useRef<AppStateStatus>(AppState.currentState);
@@ -112,13 +114,18 @@ export default function IdentifyScreen() {
         );
       }
       if (data.error) throw new Error(data.error);
-      setNearbySpecies(Array.isArray(data.species) ? data.species : []);
+      const species = Array.isArray(data.species) ? data.species : [];
+      if (species.length === 0) throw new Error('Regional species list was empty');
+      setNearbySpecies(species);
       setNearbyWaterType(data.waterType ?? '');
+      setNearbyFallback(false);
     } catch (err) {
       console.error('[identify] fetchNearbySpecies error:', err);
-      setNearbyError(
-        err instanceof Error ? err.message : 'Nearby species could not be loaded.'
-      );
+      const fallback = getNearbySpeciesFallback(lat, lng);
+      setNearbySpecies(fallback.species);
+      setNearbyWaterType(fallback.waterType);
+      setNearbyFallback(true);
+      setNearbyError('');
       nearbyFetchedForRef.current = ''; // allow retry
     } finally {
       setNearbyLoading(false);
@@ -126,8 +133,9 @@ export default function IdentifyScreen() {
   }, []);
 
   useEffect(() => {
-    if (location?.coords?.latitude && location?.coords?.longitude) {
-      fetchNearbySpecies(location.coords.latitude, location.coords.longitude);
+    const coords = location?.coords;
+    if (hasCoordinates(coords)) {
+      fetchNearbySpecies(coords.latitude, coords.longitude);
     }
   }, [location, fetchNearbySpecies]);
 
@@ -1040,10 +1048,12 @@ export default function IdentifyScreen() {
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Text style={[styles.sectionLabel, { color: colors.teal }]}>
-                {nearbyWaterType ? `Nearby ${nearbyWaterType} Species` : 'Nearby Species'}
+                {nearbyWaterType
+                  ? `${nearbyFallback ? 'Common' : 'Nearby'} ${nearbyWaterType} Species`
+                  : 'Nearby Species'}
               </Text>
             </View>
-            {nearbyError && (
+            {(nearbyError || nearbyFallback) && (
               <TouchableOpacity
                 onPress={() => {
                   if (location?.coords) {
@@ -1217,7 +1227,9 @@ export default function IdentifyScreen() {
                 textAlign: 'center',
               }}
             >
-              📍 Based on your GPS location · {nearbyWaterType} zone detected
+              {nearbyFallback
+                ? `Regional results are temporarily unavailable · showing common ${nearbyWaterType.toLowerCase()} species`
+                : `📍 Based on your GPS location · ${nearbyWaterType} zone detected`}
             </Text>
           )}
         </View>

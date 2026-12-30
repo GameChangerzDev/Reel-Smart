@@ -22,15 +22,11 @@ export const setStatusBarHidden = (
   animation?: StatusBarAnimation
 ) => ExpoSB.setStatusBarHidden(hidden, animation);
 
-export const setStatusBarBackgroundColor = (
-  backgroundColor: string,
-  animated?: boolean
-) => ExpoSB.setStatusBarBackgroundColor(backgroundColor as any, animated);
+// These controls apply to native system bars and have no browser equivalent.
+export const setStatusBarBackgroundColor = (_backgroundColor: string, _animated?: boolean) => {};
 
-export const setStatusBarNetworkActivityIndicatorVisible = (visible: boolean) =>
-  ExpoSB.setStatusBarNetworkActivityIndicatorVisible(visible);
+export const setStatusBarNetworkActivityIndicatorVisible = (_visible: boolean) => {};
 
-export const setStatusBarTranslucent = (translucent: boolean) =>
-  ExpoSB.setStatusBarTranslucent(translucent);
+export const setStatusBarTranslucent = (_translucent: boolean) => {};
 
 export type { StatusBarStyle, StatusBarAnimation, StatusBarProps };

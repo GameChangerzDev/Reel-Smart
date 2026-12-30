@@ -49,6 +49,7 @@ import { authFetch } from '@/utils/auth/getSession';
 import { useTheme } from '@/utils/useTheme';
 import { useSettings } from '@/utils/useSettings';
 import CoralBackground from '@/components/CoralBackground';
+import { getNearbySpeciesFallback } from '@/utils/nearbySpecies';
 
 let MapView: any = null;
 let Marker: any = null;
@@ -165,7 +166,7 @@ function SpeciesDetailSheet({
       <TouchableWithoutFeedback onPress={onClose}>
         <Animated.View
           style={{
-            ...StyleSheet.absoluteFillObject,
+            ...StyleSheet.absoluteFill,
             backgroundColor: 'rgba(0,0,0,0.65)',
             opacity: backdropAnim,
           }}
@@ -807,6 +808,7 @@ export default function MapScreen() {
   const [nearbySpecies, setNearbySpecies] = useState<NearbySpecies[]>([]);
   const [speciesLoading, setSpeciesLoading] = useState(false);
   const [speciesError, setSpeciesError] = useState(false);
+  const [speciesUsingFallback, setSpeciesUsingFallback] = useState(false);
   const [selectedSpecies, setSelectedSpecies] = useState<NearbySpecies | null>(null);
   const [sheetVisible, setSheetVisible] = useState(false);
   const speciesFetchedFor = useRef<string | null>(null);
@@ -881,15 +883,26 @@ export default function MapScreen() {
     setSpeciesError(false);
     try {
       const res = await fetch(`${BASE}/api/nearby-species?lat=${lat}&lng=${lng}`);
-      if (!res.ok) throw new Error('API error ' + res.status);
       const data = await res.json();
-      setNearbySpecies(data.species ?? []);
+      if (!res.ok) {
+        throw new Error(data?.detail ?? data?.error ?? `API error ${res.status}`);
+      }
+      if (!Array.isArray(data.species) || data.species.length === 0) {
+        throw new Error('Regional species list was empty');
+      }
+      setNearbySpecies(data.species);
       setWaterType(data.waterType ?? 'Freshwater');
       setActiveTab(data.waterType ?? 'Freshwater');
+      setSpeciesUsingFallback(false);
     } catch (err) {
       console.error('Nearby species fetch error:', err);
+      const fallback = getNearbySpeciesFallback(lat, lng);
+      setNearbySpecies(fallback.species);
+      setWaterType(fallback.waterType);
+      setActiveTab(fallback.waterType);
+      setSpeciesUsingFallback(true);
       speciesFetchedFor.current = null;
-      setSpeciesError(true);
+      setSpeciesError(false);
     } finally {
       setSpeciesLoading(false);
     }
@@ -1759,9 +1772,11 @@ export default function MapScreen() {
             </Text>
           ) : nearbySpecies.length > 0 ? (
             <Text style={{ fontSize: 12, color: colors.textMuted, marginBottom: 12 }}>
-              {waterType === activeTab
-                ? '📍 Native & recreational species in your exact region'
-                : '🗺️ Species from the other water type near you'}
+              {speciesUsingFallback
+                ? `Regional results are temporarily unavailable · showing common ${activeTab.toLowerCase()} species`
+                : waterType === activeTab
+                  ? '📍 Native & recreational species in your exact region'
+                  : '🗺️ Species from the other water type near you'}
             </Text>
           ) : null}
         </View>
@@ -1801,7 +1816,9 @@ export default function MapScreen() {
             }}
           >
             <Text style={{ fontSize: 15, fontWeight: '700', color: colors.text }}>
-              🌊 All {activeTab} Species Near You
+              🌊 {speciesUsingFallback
+                ? `Common ${activeTab} Species Guide`
+                : `All ${activeTab} Species Near You`}
             </Text>
           </View>
 

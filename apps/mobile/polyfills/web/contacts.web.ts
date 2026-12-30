@@ -1,10 +1,50 @@
 import type { ExistingContact, ContactQuery } from 'expo-contacts';
-import { Fields, SortTypes } from 'expo-contacts/src/Contacts';
+export const Fields = {
+  ID: 'id',
+  ContactType: 'contactType',
+  Name: 'name',
+  FirstName: 'firstName',
+  MiddleName: 'middleName',
+  LastName: 'lastName',
+  MaidenName: 'maidenName',
+  NamePrefix: 'namePrefix',
+  NameSuffix: 'nameSuffix',
+  Nickname: 'nickname',
+  PhoneticFirstName: 'phoneticFirstName',
+  PhoneticMiddleName: 'phoneticMiddleName',
+  PhoneticLastName: 'phoneticLastName',
+  Birthday: 'birthday',
+  NonGregorianBirthday: 'nonGregorianBirthday',
+  Emails: 'emails',
+  PhoneNumbers: 'phoneNumbers',
+  Addresses: 'addresses',
+  SocialProfiles: 'socialProfiles',
+  InstantMessageAddresses: 'instantMessageAddresses',
+  UrlAddresses: 'urlAddresses',
+  Company: 'company',
+  JobTitle: 'jobTitle',
+  Department: 'department',
+  ImageAvailable: 'imageAvailable',
+  Image: 'image',
+  RawImage: 'rawImage',
+  ExtraNames: 'extraNames',
+  Note: 'note',
+  Dates: 'dates',
+  Relationships: 'relationships',
+  IsFavorite: 'isFavorite',
+} as const;
+
+export const SortTypes = {
+  UserDefault: 'userDefault',
+  FirstName: 'firstName',
+  LastName: 'lastName',
+  None: 'none',
+} as const;
 import Alert from './alerts.web';
 import * as Notifications from 'expo-contacts';
 const { PermissionStatus } = Notifications;
 
-export { PermissionStatus, Fields, SortTypes };
+export { PermissionStatus };
 
 const fakeContacts: ExistingContact[] = [
   {

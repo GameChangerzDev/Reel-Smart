@@ -329,7 +329,7 @@ export default function ProfileScreen() {
     const uploadResult = await upload({
       reactNativeAsset: {
         uri: asset.uri,
-        type: asset.mimeType ?? 'image/jpeg',
+        mimeType: asset.mimeType ?? 'image/jpeg',
         name: 'avatar.jpg',
       },
     });

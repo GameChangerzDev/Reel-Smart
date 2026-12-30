@@ -408,6 +408,5 @@ const defaultExport = Object.assign(mobileAds, {
 });
 
 export { mobileAds };
-// Named export so `import { AdsConsent }` resolves to the stub object instead of undefined.
-export { AdsConsent };
+
 export default defaultExport;

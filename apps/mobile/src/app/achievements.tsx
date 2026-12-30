@@ -279,7 +279,6 @@ export default function AchievementsScreen() {
                 textShadowColor: isDark ? 'rgba(245,158,11,0.6)' : 'transparent',
                 textAlign: 'center',
                 letterSpacing: 0.5,
-                textShadowColor: 'rgba(245,158,11,0.6)',
                 textShadowOffset: { width: 0, height: 0 },
                 textShadowRadius: 12,
                 marginBottom: 6,
