@@ -28,6 +28,7 @@ import {
 import { useInAppPurchase } from '@/utils/iap';
 import LogoBadge from '@/components/LogoBadge';
 import UpgradeSheet from '@/components/UpgradeSheet';
+import ProFeatureGate from '@/components/ProFeatureGate';
 import CoralBackground, { AnimatedFishOverlay } from '@/components/CoralBackground';
 import { useTheme } from '@/utils/useTheme';
 
@@ -208,131 +209,14 @@ export default function ConditionsScreen() {
     return () => subscription.remove();
   }, [load]);
 
-  // Solunar-style Pro gate — gold border + glow, "Reel-Smart Pro" pill capsule
   const ProSectionGate = ({ title }: { title: string }) => (
-    <View
-      style={{
-        backgroundColor: colors.card,
-        borderRadius: 14,
-        padding: 20,
-        borderWidth: 1,
-        borderColor: isDark ? 'rgba(245,158,11,0.45)' : colors.cardBorder,
-        alignItems: 'center',
-        shadowColor: '#F59E0B',
-        shadowOffset: { width: 0, height: 0 },
-        shadowOpacity: 0.45,
-        shadowRadius: 14,
-        elevation: 10,
+    <ProFeatureGate
+      title={title}
+      onUpgrade={() => {
+        setUpgradeTitle(`Unlock ${title}`);
+        setShowUpgrade(true);
       }}
-    >
-      {/* Reel-Smart Pro pill */}
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 6,
-          backgroundColor: 'rgba(245,158,11,0.18)',
-          borderRadius: 999,
-          paddingHorizontal: 12,
-          paddingVertical: 5,
-          borderWidth: 1.5,
-          borderColor: 'rgba(245,158,11,0.65)',
-          marginBottom: 12,
-        }}
-      >
-        <Image
-          source={{ uri: PRO_BADGE_URL }}
-          style={{ width: 16, height: 16 }}
-          contentFit="contain"
-        />
-        <Text style={{ color: '#F59E0B', fontSize: 12, fontWeight: '900', letterSpacing: 0.4 }}>
-          Reel-Smart Pro
-        </Text>
-      </View>
-      <Text
-        style={{
-          color: colors.cardText,
-          fontSize: 15,
-          fontWeight: '800',
-          marginBottom: 6,
-          textAlign: 'center',
-        }}
-      >
-        {title}
-      </Text>
-      <Text
-        style={{
-          color: colors.cardTextMuted,
-          fontSize: 12,
-          textAlign: 'center',
-          marginBottom: 16,
-          lineHeight: 18,
-        }}
-      >
-        Upgrade to Reel-Smart Pro to unlock this section.
-      </Text>
-      {/* Plan hint row */}
-      <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14, width: '100%' }}>
-        {[
-          { label: 'Monthly', sub: 'Flexible' },
-          { label: 'Annual', sub: 'Best value' },
-        ].map((plan) => (
-          <View
-            key={plan.label}
-            style={{
-              flex: 1,
-              backgroundColor:
-                plan.label === 'Annual' ? 'rgba(245,158,11,0.12)' : colors.inputBg,
-              borderRadius: 8,
-              padding: 8,
-              borderWidth: 1,
-              borderColor:
-                plan.label === 'Annual' ? 'rgba(245,158,11,0.4)' : 'rgba(45,212,191,0.18)',
-              alignItems: 'center',
-            }}
-          >
-            <Text
-              style={{
-                fontSize: 12,
-                fontWeight: '700',
-                color: plan.label === 'Annual' ? '#8A5B00' : colors.cardText,
-              }}
-            >
-              {plan.label}
-            </Text>
-            <Text style={{ fontSize: 10, color: colors.cardTextMuted, marginTop: 1 }}>
-              {plan.sub}
-            </Text>
-          </View>
-        ))}
-      </View>
-      <TouchableOpacity
-        onPress={() => {
-          setUpgradeTitle(`Unlock ${title}`);
-          setShowUpgrade(true);
-        }}
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 6,
-          backgroundColor: 'rgba(245,158,11,0.18)',
-          borderRadius: 999,
-          paddingHorizontal: 20,
-          paddingVertical: 10,
-          borderWidth: 1,
-          borderColor: 'rgba(245,158,11,0.5)',
-          width: '100%',
-          justifyContent: 'center',
-        }}
-      >
-        <Image
-          source={{ uri: PRO_BADGE_URL }}
-          style={{ width: 20, height: 20 }}
-          contentFit="contain"
-        />
-        <Text style={{ color: '#F59E0B', fontWeight: '800', fontSize: 13 }}>Choose Your Plan</Text>
-      </TouchableOpacity>
-    </View>
+    />
   );
 
   const scoreColor =

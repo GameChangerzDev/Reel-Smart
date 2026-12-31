@@ -5,6 +5,7 @@ jest.mock('react-native', () => {
   return actual;
 });
 
+const mockSubscriptionState = { isSubscribed: true };
 const mockAnimateToRegion = jest.fn();
 jest.mock('react-native-maps', () => {
   const React = require('react');
@@ -64,7 +65,7 @@ jest.mock('expo-location', () => ({
 }));
 
 jest.mock('@/utils/iap', () => ({
-  useInAppPurchase: () => ({ isSubscribed: true }),
+  useInAppPurchase: () => ({ isSubscribed: mockSubscriptionState.isSubscribed }),
 }));
 
 jest.mock('@/components/LogoBadge', () => {
@@ -72,6 +73,8 @@ jest.mock('@/components/LogoBadge', () => {
   const { View } = require('react-native');
   return () => React.createElement(View, { testID: 'logo-badge' });
 });
+
+jest.mock('@/components/UpgradeSheet', () => () => null);
 
 jest.mock('@/components/CoralBackground', () => {
   const React = require('react');
@@ -116,6 +119,8 @@ import MapScreen from '../../app/(tabs)/map';
 const TestRenderer = require('react-test-renderer');
 const { act, create } = TestRenderer;
 
+jest.setTimeout(30_000);
+
 async function flushPromises() {
   for (let i = 0; i < 6; i += 1) {
     await Promise.resolve();
@@ -127,12 +132,34 @@ describe('Fishing Map screen stability', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockSubscriptionState.isSubscribed = true;
     Object.defineProperty(global, 'fetch', {
       configurable: true,
       writable: true,
       value: jest.fn().mockResolvedValue({
         ok: true,
-        json: async () => ({ species: [], waterType: 'Freshwater' }),
+        json: async () => ({
+          species: [
+            {
+              id: 'regional-1',
+              name: 'Largemouth Bass',
+              scientificName: 'Micropterus salmoides',
+              waterType: 'Freshwater',
+              emoji: '🐟',
+              imageUrl: 'https://example.test/bass.jpg',
+              averageSize: { length: '12–18 in', weight: '2–5 lbs' },
+              preferredBait: ['Worm'],
+              bestSeason: ['Spring'],
+              conservationStatus: 'common',
+              description: 'Freshwater species.',
+              funFact: 'Test fixture.',
+              habitat: 'Lakes',
+              isTournamentSpecies: true,
+              accentColor: '#34D399',
+            },
+          ],
+          waterType: 'Freshwater',
+        }),
       }),
     });
     mockAuthFetch.mockResolvedValue({
@@ -189,6 +216,30 @@ describe('Fishing Map screen stability', () => {
 
     act(() => renderer.unmount());
     expect(mockRemove).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows bundled species without requesting regional results for free users', async () => {
+    mockSubscriptionState.isSubscribed = false;
+    mockGetLastKnownPositionAsync.mockResolvedValue({
+      coords: { latitude: 40, longitude: -100 },
+    });
+    mockWatchPositionAsync.mockResolvedValue({ remove: jest.fn() });
+
+    let renderer: any;
+    await act(async () => {
+      renderer = create(<MapScreen />);
+      await flushPromises();
+    });
+
+    expect(global.fetch).not.toHaveBeenCalled();
+    const visibleText = renderer.root
+      .findAll((node: any) => node.type === 'Text')
+      .map((node: any) => String(node.props.children))
+      .join(' ');
+    expect(visibleText).toContain('Common Freshwater Species Guide');
+    expect(visibleText).toContain('regional matches are a Pro feature');
+
+    act(() => renderer.unmount());
   });
 
   it('fetches nearby species and animates once on first GPS fix when no last-known position exists', async () => {

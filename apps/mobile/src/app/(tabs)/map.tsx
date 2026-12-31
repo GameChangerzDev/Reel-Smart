@@ -49,7 +49,9 @@ import { authFetch } from '@/utils/auth/getSession';
 import { useTheme } from '@/utils/useTheme';
 import { useSettings } from '@/utils/useSettings';
 import CoralBackground from '@/components/CoralBackground';
-import { getNearbySpeciesFallback } from '@/utils/nearbySpecies';
+import ProFeatureGate from '@/components/ProFeatureGate';
+import UpgradeSheet from '@/components/UpgradeSheet';
+import { getNearbySpeciesForAccess } from '@/utils/nearbySpecies';
 
 let MapView: any = null;
 let Marker: any = null;
@@ -766,6 +768,8 @@ export default function MapScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { isSubscribed } = useInAppPurchase();
+  const isSubscribedRef = useRef(isSubscribed);
+  isSubscribedRef.current = isSubscribed;
   const { auth } = useAuth();
   const { isDark, colors } = useTheme();
   const { getStringSetting } = useSettings();
@@ -811,6 +815,8 @@ export default function MapScreen() {
   const [speciesUsingFallback, setSpeciesUsingFallback] = useState(false);
   const [selectedSpecies, setSelectedSpecies] = useState<NearbySpecies | null>(null);
   const [sheetVisible, setSheetVisible] = useState(false);
+  const [showUpgrade, setShowUpgrade] = useState(false);
+  const [upgradeTitle, setUpgradeTitle] = useState('Unlock Regional Species Identification');
   const speciesFetchedFor = useRef<string | null>(null);
   const [initialRegion] = useState({
     latitude: 36.7783,
@@ -877,36 +883,29 @@ export default function MapScreen() {
 
   const fetchNearbySpecies = useCallback(async (lat: number, lng: number) => {
     const key = lat.toFixed(1) + ',' + lng.toFixed(1);
-    if (speciesFetchedFor.current === key) return;
-    speciesFetchedFor.current = key;
-    setSpeciesLoading(true);
+    const accessKey = `${key}:${isSubscribed ? 'pro' : 'free'}`;
+    if (speciesFetchedFor.current === accessKey) return;
+    speciesFetchedFor.current = accessKey;
     setSpeciesError(false);
+    setSpeciesLoading(isSubscribed);
+
     try {
-      const res = await fetch(`${BASE}/api/nearby-species?lat=${lat}&lng=${lng}`);
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data?.detail ?? data?.error ?? `API error ${res.status}`);
+      const result = await getNearbySpeciesForAccess(lat, lng, isSubscribed);
+      if (isSubscribedRef.current !== isSubscribed) return;
+      if (result.error) {
+        console.error('Nearby species fetch error:', result.error);
       }
-      if (!Array.isArray(data.species) || data.species.length === 0) {
-        throw new Error('Regional species list was empty');
+      setNearbySpecies(result.species);
+      setWaterType(result.waterType);
+      setActiveTab(result.waterType);
+      setSpeciesUsingFallback(result.usingFallback);
+      if (isSubscribed && result.usingFallback) {
+        speciesFetchedFor.current = null;
       }
-      setNearbySpecies(data.species);
-      setWaterType(data.waterType ?? 'Freshwater');
-      setActiveTab(data.waterType ?? 'Freshwater');
-      setSpeciesUsingFallback(false);
-    } catch (err) {
-      console.error('Nearby species fetch error:', err);
-      const fallback = getNearbySpeciesFallback(lat, lng);
-      setNearbySpecies(fallback.species);
-      setWaterType(fallback.waterType);
-      setActiveTab(fallback.waterType);
-      setSpeciesUsingFallback(true);
-      speciesFetchedFor.current = null;
-      setSpeciesError(false);
     } finally {
       setSpeciesLoading(false);
     }
-  }, []);
+  }, [isSubscribed]);
 
   const startWatching = useCallback(async () => {
     const requestId = ++watchRequestIdRef.current;
@@ -1535,101 +1534,12 @@ export default function MapScreen() {
           </View>
 
           {!isSubscribed ? (
-            <View
-              style={{
-                backgroundColor: isDark ? 'rgba(8,20,45,0.85)' : 'rgba(255,255,255,0.97)',
-                borderRadius: 16,
-                padding: 28,
-                alignItems: 'center',
-                borderWidth: 1,
-                borderColor: 'rgba(245,158,11,0.45)',
-                shadowColor: '#F59E0B',
-                shadowOffset: { width: 0, height: 0 },
-                shadowOpacity: 0.45,
-                shadowRadius: 14,
-                elevation: 10,
-              }}
-            >
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 6,
-                  backgroundColor: 'rgba(245,158,11,0.18)',
-                  borderRadius: 999,
-                  paddingHorizontal: 14,
-                  paddingVertical: 6,
-                  borderWidth: 1.5,
-                  borderColor: 'rgba(245,158,11,0.65)',
-                  marginBottom: 14,
-                }}
-              >
-                <Image
-                  source={{
-                    uri: `${process.env.EXPO_PUBLIC_APP_URL}/anything-uploads/259f7140-6eba-462a-ac06-4668a8cd8a95.png`,
-                  }}
-                  style={{ width: 16, height: 16 }}
-                  contentFit="contain"
-                />
-                <Text
-                  style={{ color: '#F59E0B', fontSize: 13, fontWeight: '900', letterSpacing: 0.4 }}
-                >
-                  Reel-Smart Pro
-                </Text>
-              </View>
-              <Text
-                style={{
-                  fontSize: 17,
-                  fontWeight: '800',
-                  color: colors.text,
-                  marginBottom: 6,
-                  textAlign: 'center',
-                }}
-              >
-                Fishing Map
-              </Text>
-              <Text
-                style={{
-                  fontSize: 12,
-                  color: colors.textMuted,
-                  textAlign: 'center',
-                  lineHeight: 18,
-                  marginBottom: 20,
-                }}
-              >
-                Upgrade to Reel-Smart Pro to see your catch locations pinned on the map.
-              </Text>
-              <TouchableOpacity
-                onPress={() => router.push('/paywall' as any)}
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 8,
-                  backgroundColor: 'rgba(245,158,11,0.18)',
-                  borderRadius: 999,
-                  paddingHorizontal: 24,
-                  paddingVertical: 12,
-                  borderWidth: 1,
-                  borderColor: 'rgba(245,158,11,0.5)',
-                  shadowColor: '#F59E0B',
-                  shadowOffset: { width: 0, height: 4 },
-                  shadowOpacity: 0.35,
-                  shadowRadius: 10,
-                  elevation: 6,
-                }}
-              >
-                <Image
-                  source={{
-                    uri: `${process.env.EXPO_PUBLIC_APP_URL}/anything-uploads/259f7140-6eba-462a-ac06-4668a8cd8a95.png`,
-                  }}
-                  style={{ width: 16, height: 16 }}
-                  contentFit="contain"
-                />
-                <Text style={{ color: '#F59E0B', fontWeight: '800', fontSize: 14 }}>
-                  Unlock Fishing Map
-                </Text>
-              </TouchableOpacity>
-            </View>
+            <ProFeatureGate
+              title="Fishing Map"
+              description="Upgrade to Reel-Smart Pro to see your catch locations pinned on the map."
+              actionLabel="Unlock Fishing Map"
+              onUpgrade={() => router.push('/paywall' as any)}
+            />
           ) : (
             <View
               style={{
@@ -1681,7 +1591,7 @@ export default function MapScreen() {
                 }}
               >
                 <Text style={{ fontSize: 10, color: '#C4B5FD', fontWeight: '700' }}>
-                  GPS-powered
+                  {isSubscribed ? 'GPS-powered' : 'Common guide'}
                 </Text>
               </View>
             )}
@@ -1773,12 +1683,27 @@ export default function MapScreen() {
           ) : nearbySpecies.length > 0 ? (
             <Text style={{ fontSize: 12, color: colors.textMuted, marginBottom: 12 }}>
               {speciesUsingFallback
-                ? `Regional results are temporarily unavailable · showing common ${activeTab.toLowerCase()} species`
+                ? isSubscribed
+                  ? `Regional results are temporarily unavailable · showing common ${activeTab.toLowerCase()} species`
+                  : `Showing common ${activeTab.toLowerCase()} species · regional matches are a Pro feature`
                 : waterType === activeTab
                   ? '📍 Native & recreational species in your exact region'
                   : '🗺️ Species from the other water type near you'}
             </Text>
           ) : null}
+
+          {!isSubscribed && !speciesLoading && nearbySpecies.length > 0 && (
+            <View style={{ marginBottom: 14 }}>
+              <ProFeatureGate
+                title="Regional Species Identification"
+                description="See species matched to your exact location. The common species guide stays available here."
+                onUpgrade={() => {
+                  setUpgradeTitle('Unlock Regional Species Identification');
+                  setShowUpgrade(true);
+                }}
+              />
+            </View>
+          )}
         </View>
 
         {/* Horizontal carousel */}
@@ -1965,6 +1890,11 @@ export default function MapScreen() {
         onLogCatch={handleLogCatch}
         isDark={isDark}
         colors={colors}
+      />
+      <UpgradeSheet
+        visible={showUpgrade}
+        onClose={() => setShowUpgrade(false)}
+        featureTitle={upgradeTitle}
       />
     </View>
   );

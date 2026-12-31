@@ -44,6 +44,7 @@ import { useAuth } from '@/utils/auth/useAuth';
 import { authFetch } from '@/utils/auth/getSession';
 import { useSettings } from '@/utils/useSettings';
 import UpgradeSheet from '@/components/UpgradeSheet';
+import ProFeatureGate from '@/components/ProFeatureGate';
 import useUpload from '@/utils/useUpload';
 
 const UNDERWATER_BG = require('../../assets/images/underwater-reef.jpg');
@@ -752,131 +753,11 @@ export default function CatchesScreen() {
   // Pro gate — shown when signed in but not subscribed
   const ProGate = () => (
     <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32 }}>
-      <View
-        style={{
-          backgroundColor: 'rgba(8,20,45,0.92)',
-          borderRadius: 24,
-          padding: 32,
-          alignItems: 'center',
-          borderWidth: 1.5,
-          borderColor: 'rgba(245,158,11,0.55)',
-          width: '100%',
-          shadowColor: '#F59E0B',
-          shadowOffset: { width: 0, height: 0 },
-          shadowOpacity: 0.3,
-          shadowRadius: 24,
-          elevation: 10,
-        }}
-      >
-        <Image
-          source={{ uri: PRO_BADGE_URL }}
-          style={{ width: 80, height: 80, marginBottom: 18 }}
-          contentFit="contain"
-        />
-        <Text
-          style={{
-            fontSize: 22,
-            fontWeight: '900',
-            color: '#FCD34D',
-            textAlign: 'center',
-            letterSpacing: 0.5,
-            textShadowColor: 'rgba(245,158,11,0.6)',
-            textShadowOffset: { width: 0, height: 0 },
-            textShadowRadius: 12,
-            marginBottom: 6,
-          }}
-        >
-          Reel-Smart Pro
-        </Text>
-        <Text
-          style={{
-            fontSize: 14,
-            fontWeight: '700',
-            color: colors.cardText,
-            marginBottom: 12,
-            textAlign: 'center',
-          }}
-        >
-          Catch Log
-        </Text>
-        <Text
-          style={{
-            fontSize: 13,
-            color: colors.cardTextMuted,
-            textAlign: 'center',
-            lineHeight: 20,
-            marginBottom: 18,
-          }}
-        >
-          Upgrade to Reel-Smart Pro to access your full catch log with photos, stats, filters, and
-          sharing.
-        </Text>
-        {/* Plan hint row */}
-        <View style={{ flexDirection: 'row', gap: 8, marginBottom: 18, width: '100%' }}>
-          {[
-            { label: 'Monthly', sub: 'Flexible' },
-            { label: 'Annual', sub: 'Best value' },
-          ].map((plan) => (
-            <View
-              key={plan.label}
-              style={{
-                flex: 1,
-                backgroundColor:
-                  plan.label === 'Annual' ? 'rgba(245,158,11,0.15)' : 'rgba(255,255,255,0.06)',
-                borderRadius: 10,
-                padding: 10,
-                borderWidth: 1,
-                borderColor:
-                  plan.label === 'Annual' ? 'rgba(245,158,11,0.5)' : 'rgba(45,212,191,0.2)',
-                alignItems: 'center',
-              }}
-            >
-              <Text
-                style={{
-                  fontSize: 13,
-                  fontWeight: '700',
-                  color: plan.label === 'Annual' ? '#FCD34D' : '#fff',
-                }}
-              >
-                {plan.label}
-              </Text>
-              <Text style={{ fontSize: 10, color: colors.cardTextMuted, marginTop: 2 }}>
-                {plan.sub}
-              </Text>
-            </View>
-          ))}
-        </View>
-        <TouchableOpacity
-          onPress={() => setShowUpgrade(true)}
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 10,
-            backgroundColor: 'rgba(245,158,11,0.18)',
-            borderRadius: 999,
-            paddingHorizontal: 28,
-            paddingVertical: 14,
-            borderWidth: 1.5,
-            borderColor: 'rgba(245,158,11,0.7)',
-            shadowColor: '#F59E0B',
-            shadowOffset: { width: 0, height: 4 },
-            shadowOpacity: 0.35,
-            shadowRadius: 12,
-            elevation: 6,
-            width: '100%',
-            justifyContent: 'center',
-          }}
-        >
-          <Image
-            source={{ uri: PRO_BADGE_URL }}
-            style={{ width: 22, height: 22 }}
-            contentFit="contain"
-          />
-          <Text style={{ color: '#FCD34D', fontWeight: '900', fontSize: 15, letterSpacing: 0.3 }}>
-            Choose Your Plan
-          </Text>
-        </TouchableOpacity>
-      </View>
+      <ProFeatureGate
+        title="Catch Log"
+        description="Upgrade to Reel-Smart Pro to access your full catch log with photos, stats, filters, and sharing."
+        onUpgrade={() => setShowUpgrade(true)}
+      />
     </View>
   );
 

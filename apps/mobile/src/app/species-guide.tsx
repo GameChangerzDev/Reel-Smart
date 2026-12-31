@@ -17,6 +17,7 @@ import { useInAppPurchase } from '@/utils/iap';
 import BottomNavBar from '@/components/BottomNavBar';
 import RisingBubbles from '@/components/RisingBubbles';
 import CoralBackground from '@/components/CoralBackground';
+import ProFeatureGate from '@/components/ProFeatureGate';
 import { useTheme } from '@/utils/useTheme';
 
 const UNDERWATER_BG = require('../../assets/images/underwater-reef.jpg');
@@ -378,120 +379,12 @@ export default function SpeciesGuideScreen() {
       {/* Gate species content behind Pro */}
       {!isSubscribed ? (
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32 }}>
-          <View
-            style={{
-              backgroundColor: colors.card,
-              borderRadius: 24,
-              padding: 32,
-              alignItems: 'center',
-              borderWidth: 1.5,
-              borderColor: 'rgba(245,158,11,0.55)',
-              width: '100%',
-              shadowColor: '#F59E0B',
-              shadowOffset: { width: 0, height: 0 },
-              shadowOpacity: 0.45,
-              shadowRadius: 24,
-              elevation: 10,
-            }}
-          >
-            <Image
-              source={{ uri: PRO_BADGE_URL }}
-              style={{ width: 64, height: 64, marginBottom: 16 }}
-              contentFit="contain"
-            />
-            {/* "Reel-Smart Pro" gold pill capsule */}
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 7,
-                backgroundColor: isDark ? 'rgba(245,158,11,0.18)' : '#FFF4D6',
-                borderRadius: 999,
-                paddingHorizontal: 16,
-                paddingVertical: 7,
-                borderWidth: 1.5,
-                borderColor: 'rgba(245,158,11,0.7)',
-                marginBottom: 8,
-                shadowColor: '#F59E0B',
-                shadowOffset: { width: 0, height: 0 },
-                shadowOpacity: 0.4,
-                shadowRadius: 10,
-                elevation: 6,
-              }}
-            >
-              <Image
-                source={{ uri: PRO_BADGE_URL }}
-                style={{ width: 18, height: 18 }}
-                contentFit="contain"
-              />
-              <Text
-                style={{
-                  fontSize: 15,
-                  fontWeight: '900',
-                  color: '#F59E0B',
-                  letterSpacing: 0.5,
-                  textShadowColor: 'rgba(245,158,11,0.55)',
-                  textShadowOffset: { width: 0, height: 0 },
-                  textShadowRadius: 8,
-                }}
-              >
-                Reel-Smart Pro
-              </Text>
-            </View>
-            <Text
-              style={{
-                fontSize: 14,
-                fontWeight: '700',
-                color: colors.cardText,
-                marginBottom: 12,
-                textAlign: 'center',
-              }}
-            >
-              Species Guide
-            </Text>
-            <Text
-              style={{
-                fontSize: 13,
-                color: colors.cardTextMuted,
-                textAlign: 'center',
-                lineHeight: 20,
-                marginBottom: 24,
-              }}
-            >
-              Upgrade to Reel-Smart Pro to browse all {ALL.length} species with photos, ID tips,
-              preferred bait, and local regulations.
-            </Text>
-            <TouchableOpacity
-              onPress={() => router.push('/paywall' as any)}
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 10,
-                backgroundColor: isDark ? 'rgba(245,158,11,0.18)' : '#FFF4D6',
-                borderRadius: 999,
-                paddingHorizontal: 28,
-                paddingVertical: 14,
-                borderWidth: 1.5,
-                borderColor: 'rgba(245,158,11,0.7)',
-                shadowColor: '#F59E0B',
-                shadowOffset: { width: 0, height: 4 },
-                shadowOpacity: 0.35,
-                shadowRadius: 12,
-                elevation: 6,
-              }}
-            >
-              <Image
-                source={{ uri: PRO_BADGE_URL }}
-                style={{ width: 22, height: 22 }}
-                contentFit="contain"
-              />
-              <Text
-                style={{ color: '#FCD34D', fontWeight: '900', fontSize: 15, letterSpacing: 0.3 }}
-              >
-                Unlock Species Guide
-              </Text>
-            </TouchableOpacity>
-          </View>
+          <ProFeatureGate
+            title="Species Guide"
+            description={`Upgrade to Reel-Smart Pro to browse all ${ALL.length} species with photos, ID tips, preferred bait, and local regulations.`}
+            actionLabel="Unlock Species Guide"
+            onUpgrade={() => router.push('/paywall' as any)}
+          />
         </View>
       ) : (
         <ScrollView

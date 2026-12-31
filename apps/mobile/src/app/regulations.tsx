@@ -33,6 +33,7 @@ import CoralBackground from '@/components/CoralBackground';
 import { useTheme } from '@/utils/useTheme';
 import RisingBubbles from '@/components/RisingBubbles';
 import LogoBadge from '@/components/LogoBadge';
+import ProFeatureGate from '@/components/ProFeatureGate';
 import {
   buildRegulationsShareMessage,
   formatRegulationsRetrievedAt,
@@ -446,7 +447,6 @@ export default function RegulationsScreen() {
     }
   };
 
-  // ── Pro gate — replaces body content when not subscribed ──
   const ProGate = () => (
     <View
       style={{
@@ -457,112 +457,12 @@ export default function RegulationsScreen() {
         paddingBottom: insets.bottom + 40,
       }}
     >
-      <View
-        style={{
-          backgroundColor: colors.card,
-          borderRadius: 24,
-          padding: 32,
-          alignItems: 'center',
-          borderWidth: 1.5,
-          borderColor: 'rgba(245,158,11,0.55)',
-          width: '100%',
-          shadowColor: '#F59E0B',
-          shadowOffset: { width: 0, height: 0 },
-          shadowOpacity: 0.45,
-          shadowRadius: 24,
-          elevation: 10,
-        }}
-      >
-        {/* "Reel-Smart Pro" gold pill capsule */}
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 7,
-            backgroundColor: 'rgba(245,158,11,0.18)',
-            borderRadius: 999,
-            paddingHorizontal: 16,
-            paddingVertical: 7,
-            borderWidth: 1.5,
-            borderColor: 'rgba(245,158,11,0.7)',
-            marginBottom: 16,
-            shadowColor: '#F59E0B',
-            shadowOffset: { width: 0, height: 0 },
-            shadowOpacity: 0.4,
-            shadowRadius: 10,
-            elevation: 6,
-          }}
-        >
-          <Image
-            source={{ uri: PRO_BADGE_URL }}
-            style={{ width: 14, height: 14 }}
-            contentFit="contain"
-          />
-          <Text
-            style={{
-              fontSize: 15,
-              fontWeight: '900',
-              color: '#F59E0B',
-              letterSpacing: 0.5,
-              textShadowColor: 'rgba(245,158,11,0.55)',
-              textShadowOffset: { width: 0, height: 0 },
-              textShadowRadius: 8,
-            }}
-          >
-            Reel-Smart Pro
-          </Text>
-        </View>
-        <Text
-          style={{
-            fontSize: 20,
-            fontWeight: '900',
-            color: colors.cardText,
-            textAlign: 'center',
-            marginBottom: 10,
-          }}
-        >
-          Fishing Regulations
-        </Text>
-        <Text
-          style={{
-            fontSize: 14,
-            color: 'rgba(165,243,252,0.65)',
-            textAlign: 'center',
-            lineHeight: 22,
-            marginBottom: 28,
-          }}
-        >
-          Upgrade to Reel-Smart Pro for quick links to official U.S. state fishing regulations.
-        </Text>
-        <TouchableOpacity
-          onPress={() => router.push('/paywall' as any)}
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 10,
-            backgroundColor: 'rgba(245,158,11,0.18)',
-            borderRadius: 999,
-            paddingHorizontal: 32,
-            paddingVertical: 16,
-            shadowColor: '#F59E0B',
-            shadowOffset: { width: 0, height: 4 },
-            shadowOpacity: 0.4,
-            shadowRadius: 14,
-            elevation: 8,
-            borderWidth: 1.5,
-            borderColor: 'rgba(245,158,11,0.65)',
-          }}
-        >
-          <Image
-            source={{ uri: PRO_BADGE_URL }}
-            style={{ width: 17, height: 17 }}
-            contentFit="contain"
-          />
-          <Text style={{ color: '#F59E0B', fontWeight: '900', fontSize: 16 }}>
-            Unlock Reel-Smart Pro
-          </Text>
-        </TouchableOpacity>
-      </View>
+      <ProFeatureGate
+        title="Fishing Regulations"
+        description="Upgrade to Reel-Smart Pro for quick links to official U.S. state fishing regulations."
+        actionLabel="Unlock Reel-Smart Pro"
+        onUpgrade={() => router.push('/paywall' as any)}
+      />
     </View>
   );
 

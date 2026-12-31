@@ -10,6 +10,16 @@ const COASTAL_ZONES = [
 
 export type NearbySpeciesFallback = Species & { isTournamentSpecies: boolean };
 
+export type NearbySpeciesAccessResult = {
+  waterType: WaterType;
+  species: NearbySpeciesFallback[];
+  usingFallback: boolean;
+  error?: unknown;
+};
+
+type NearbySpeciesResponse = Pick<Response, 'ok' | 'status' | 'json'>;
+export type NearbySpeciesFetcher = (url: string) => Promise<NearbySpeciesResponse>;
+
 export function hasCoordinates(
   coords: { latitude?: number | null; longitude?: number | null } | null | undefined
 ): coords is { latitude: number; longitude: number } {
@@ -45,4 +55,39 @@ export function getNearbySpeciesFallback(lat: number, lng: number): {
         isTournamentSpecies: tournamentSpecies.test(species.name),
       })),
   };
+}
+
+export async function getNearbySpeciesForAccess(
+  lat: number,
+  lng: number,
+  isSubscribed: boolean,
+  fetcher: NearbySpeciesFetcher = (url) => fetch(url),
+  baseUrl: string = process.env.EXPO_PUBLIC_APP_URL ?? ''
+): Promise<NearbySpeciesAccessResult> {
+  const fallback = getNearbySpeciesFallback(lat, lng);
+  if (!isSubscribed) return { ...fallback, usingFallback: true };
+
+  try {
+    const response = await fetcher(
+      `${baseUrl}/api/nearby-species?lat=${lat}&lng=${lng}`
+    );
+    const data: any = await response.json();
+    if (!response.ok) {
+      throw new Error(
+        [data?.error, data?.detail].filter(Boolean).join(' ') || `HTTP ${response.status}`
+      );
+    }
+    if (data?.error) throw new Error(data.error);
+    if (!Array.isArray(data?.species) || data.species.length === 0) {
+      throw new Error('Regional species list was empty');
+    }
+
+    const waterType: WaterType =
+      data.waterType === 'Saltwater' || data.waterType === 'Freshwater'
+        ? data.waterType
+        : fallback.waterType;
+    return { species: data.species, waterType, usingFallback: false };
+  } catch (error) {
+    return { ...fallback, usingFallback: true, error };
+  }
 }

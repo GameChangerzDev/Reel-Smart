@@ -15,7 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Camera, Upload, MapPin, Fish, Ruler, Weight, RefreshCw } from 'lucide-react-native';
 import useUpload from '@/utils/useUpload';
 import { getLocation } from '@/utils/useLocation';
-import { getNearbySpeciesFallback, hasCoordinates } from '@/utils/nearbySpecies';
+import { getNearbySpeciesForAccess, hasCoordinates } from '@/utils/nearbySpecies';
 import {
   launchImageLibraryAsync,
   launchCameraAsync,
@@ -26,6 +26,7 @@ import { useSettings } from '@/utils/useSettings';
 import { useAuth } from '@/utils/auth/useAuth';
 import { authFetch } from '@/utils/auth/getSession';
 import UpgradeSheet from '@/components/UpgradeSheet';
+import ProFeatureGate from '@/components/ProFeatureGate';
 import SpeciesCorrection from '@/components/SpeciesCorrection';
 import { useInAppReview } from '@/utils/useInAppReview';
 import CoralBackground from '@/components/CoralBackground';
@@ -52,8 +53,11 @@ export default function IdentifyScreen() {
   // Resolves to the saved catch id, so a correction can update the same record.
   const savedCatchId = useRef<Promise<number | null>>(Promise.resolve(null));
   const { isSubscribed } = useInAppPurchase();
+  const isSubscribedRef = useRef(isSubscribed);
+  isSubscribedRef.current = isSubscribed;
   const { getSetting } = useSettings();
   const [showUpgrade, setShowUpgrade] = useState(false);
+  const [upgradeTitle, setUpgradeTitle] = useState('Unlock AI Fish Identifier');
   const { maybeRequestReview } = useInAppReview();
   const cardStyle = [styles.card, { backgroundColor: colors.card, borderColor: colors.cardBorder }];
 
@@ -63,7 +67,7 @@ export default function IdentifyScreen() {
   const [nearbyError, setNearbyError] = useState('');
   const [nearbyWaterType, setNearbyWaterType] = useState<string>('');
   const [nearbyFallback, setNearbyFallback] = useState(false);
-  const nearbyFetchedForRef = useRef<string>(''); // tracks lat,lng key to avoid re-fetch
+  const nearbyFetchedForRef = useRef<string>(''); // tracks location and access mode
 
   const appStateRef = useRef<AppStateStatus>(AppState.currentState);
 
@@ -93,44 +97,31 @@ export default function IdentifyScreen() {
     return () => subscription.remove();
   }, [fetchLocation]);
 
-  // ── Nearby Species fetch — triggered when location arrives ────────────────
-  // Debounced with a coords key so we only fetch once per distinct location.
-  // Fetch runs for both subscribed and free users — the list is useful to all.
+  // Free users get the bundled common-species guide; only Pro requests regional results.
   const fetchNearbySpecies = useCallback(async (lat: number, lng: number) => {
     const key = `${lat.toFixed(2)},${lng.toFixed(2)}`;
-    if (nearbyFetchedForRef.current === key) return; // already fetched for this location
-    nearbyFetchedForRef.current = key;
-
-    setNearbyLoading(true);
+    const accessKey = `${key}:${isSubscribed ? 'pro' : 'free'}`;
+    if (nearbyFetchedForRef.current === accessKey) return;
+    nearbyFetchedForRef.current = accessKey;
     setNearbyError('');
+    setNearbyLoading(isSubscribed);
+
     try {
-      const res = await fetch(
-        `${process.env.EXPO_PUBLIC_APP_URL}/api/nearby-species?lat=${lat}&lng=${lng}`
-      );
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(
-          [data?.error, data?.detail].filter(Boolean).join(' ') || `HTTP ${res.status}`
-        );
+      const result = await getNearbySpeciesForAccess(lat, lng, isSubscribed);
+      if (isSubscribedRef.current !== isSubscribed) return;
+      if (result.error) {
+        console.error('[identify] fetchNearbySpecies error:', result.error);
       }
-      if (data.error) throw new Error(data.error);
-      const species = Array.isArray(data.species) ? data.species : [];
-      if (species.length === 0) throw new Error('Regional species list was empty');
-      setNearbySpecies(species);
-      setNearbyWaterType(data.waterType ?? '');
-      setNearbyFallback(false);
-    } catch (err) {
-      console.error('[identify] fetchNearbySpecies error:', err);
-      const fallback = getNearbySpeciesFallback(lat, lng);
-      setNearbySpecies(fallback.species);
-      setNearbyWaterType(fallback.waterType);
-      setNearbyFallback(true);
-      setNearbyError('');
-      nearbyFetchedForRef.current = ''; // allow retry
+      setNearbySpecies(result.species);
+      setNearbyWaterType(result.waterType);
+      setNearbyFallback(result.usingFallback);
+      if (isSubscribed && result.usingFallback) {
+        nearbyFetchedForRef.current = ''; // allow Pro users to retry
+      }
     } finally {
       setNearbyLoading(false);
     }
-  }, []);
+  }, [isSubscribed]);
 
   useEffect(() => {
     const coords = location?.coords;
@@ -334,142 +325,16 @@ export default function IdentifyScreen() {
 
   const isSalt = result?.water_type === 'Saltwater';
 
-  // ProGate card — shown instead of camera/upload buttons when not subscribed
   const ProGate = () => (
-    <View style={{ alignItems: 'center', paddingVertical: 8, paddingHorizontal: 4 }}>
-      <Image
-        source={{ uri: PRO_BADGE_URL }}
-        style={{ width: 64, height: 64, marginBottom: 14 }}
-        contentFit="contain"
-      />
-      {/* "Reel-Smart Pro" gold pill capsule */}
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 7,
-          backgroundColor: 'rgba(245,158,11,0.18)',
-          borderRadius: 999,
-          paddingHorizontal: 16,
-          paddingVertical: 7,
-          borderWidth: 1.5,
-          borderColor: 'rgba(245,158,11,0.7)',
-          marginBottom: 8,
-          shadowColor: '#F59E0B',
-          shadowOffset: { width: 0, height: 0 },
-          shadowOpacity: 0.4,
-          shadowRadius: 10,
-          elevation: 6,
-        }}
-      >
-        <Image
-          source={{ uri: PRO_BADGE_URL }}
-          style={{ width: 18, height: 18 }}
-          contentFit="contain"
-        />
-        <Text
-          style={{
-            fontSize: 15,
-            fontWeight: '900',
-            color: '#F59E0B',
-            letterSpacing: 0.5,
-            textShadowColor: 'rgba(245,158,11,0.55)',
-            textShadowOffset: { width: 0, height: 0 },
-            textShadowRadius: 8,
-          }}
-        >
-          Reel-Smart Pro
-        </Text>
-      </View>
-      <Text
-        style={{
-          fontSize: 14,
-          fontWeight: '700',
-          color: colors.cardText,
-          marginBottom: 10,
-        }}
-      >
-        AI Fish Identifier
-      </Text>
-      <Text
-        style={{
-          fontSize: 13,
-          color: colors.cardTextMuted,
-          textAlign: 'center',
-          lineHeight: 20,
-          marginBottom: 20,
-          paddingHorizontal: 8,
-        }}
-      >
-        Upgrade to Reel-Smart Pro to identify any fish with AI — species, size, weight, and
-        freshwater vs saltwater detection.
-      </Text>
-      {/* Monthly / Annual plan toggle preview */}
-      <View style={{ flexDirection: 'row', gap: 8, marginBottom: 16, width: '100%' }}>
-        {[
-          { label: 'Monthly', sub: 'Flexible' },
-          { label: 'Annual', sub: 'Best value' },
-        ].map((plan) => (
-          <View
-            key={plan.label}
-            style={{
-              flex: 1,
-              backgroundColor:
-                plan.label === 'Annual' ? 'rgba(245,158,11,0.15)' : colors.inputBg,
-              borderRadius: 10,
-              padding: 10,
-              borderWidth: 1,
-              borderColor:
-                plan.label === 'Annual' ? 'rgba(245,158,11,0.5)' : 'rgba(45,212,191,0.2)',
-              alignItems: 'center',
-            }}
-          >
-            <Text
-              style={{
-                fontSize: 13,
-                fontWeight: '700',
-                color: plan.label === 'Annual' ? '#8A5B00' : colors.cardText,
-              }}
-            >
-              {plan.label}
-            </Text>
-            <Text style={{ fontSize: 10, color: colors.cardTextMuted, marginTop: 2 }}>
-              {plan.sub}
-            </Text>
-          </View>
-        ))}
-      </View>
-      <TouchableOpacity
-        onPress={() => setShowUpgrade(true)}
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 10,
-          backgroundColor: 'rgba(245,158,11,0.18)',
-          borderRadius: 999,
-          paddingHorizontal: 28,
-          paddingVertical: 14,
-          borderWidth: 1.5,
-          borderColor: 'rgba(245,158,11,0.7)',
-          shadowColor: '#F59E0B',
-          shadowOffset: { width: 0, height: 4 },
-          shadowOpacity: 0.35,
-          shadowRadius: 12,
-          elevation: 6,
-          width: '100%',
-          justifyContent: 'center',
-        }}
-      >
-        <Image
-          source={{ uri: PRO_BADGE_URL }}
-          style={{ width: 22, height: 22 }}
-          contentFit="contain"
-        />
-        <Text style={{ color: '#8A5B00', fontWeight: '900', fontSize: 15, letterSpacing: 0.3 }}>
-          Choose Your Plan
-        </Text>
-      </TouchableOpacity>
-    </View>
+    <ProFeatureGate
+      embedded
+      title="AI Fish Identifier"
+      description="Identify fish with AI, including species, size, weight, and freshwater or saltwater detection."
+      onUpgrade={() => {
+        setUpgradeTitle('Unlock AI Fish Identifier');
+        setShowUpgrade(true);
+      }}
+    />
   );
 
   return (
@@ -1053,7 +918,7 @@ export default function IdentifyScreen() {
                   : 'Nearby Species'}
               </Text>
             </View>
-            {(nearbyError || nearbyFallback) && (
+            {isSubscribed && (nearbyError || nearbyFallback) && (
               <TouchableOpacity
                 onPress={() => {
                   if (location?.coords) {
@@ -1218,17 +1083,32 @@ export default function IdentifyScreen() {
             </ScrollView>
           )}
 
+          {!isSubscribed && location && !nearbyLoading && nearbySpecies.length > 0 && (
+            <View style={{ marginTop: 14 }}>
+              <ProFeatureGate
+                title="Regional Species Identification"
+                description="See species matched to your exact location. The common species guide stays available here."
+                onUpgrade={() => {
+                  setUpgradeTitle('Unlock Regional Species Identification');
+                  setShowUpgrade(true);
+                }}
+              />
+            </View>
+          )}
+
           {location && !nearbyLoading && !nearbyError && nearbySpecies.length > 0 && (
             <Text
               style={{
-                color: 'rgba(255,255,255,0.25)',
+                color: 'rgba(255,255,255,0.45)',
                 fontSize: 10,
                 marginTop: 8,
                 textAlign: 'center',
               }}
             >
               {nearbyFallback
-                ? `Regional results are temporarily unavailable · showing common ${nearbyWaterType.toLowerCase()} species`
+                ? isSubscribed
+                  ? `Regional results are temporarily unavailable · showing common ${nearbyWaterType.toLowerCase()} species`
+                  : `Common ${nearbyWaterType.toLowerCase()} species · regional identification is a Pro feature`
                 : `📍 Based on your GPS location · ${nearbyWaterType} zone detected`}
             </Text>
           )}
@@ -1239,7 +1119,7 @@ export default function IdentifyScreen() {
       <UpgradeSheet
         visible={showUpgrade}
         onClose={() => setShowUpgrade(false)}
-        featureTitle="Unlock AI Fish Identifier"
+        featureTitle={upgradeTitle}
       />
     </View>
   );

@@ -9,6 +9,7 @@ import BottomNavBar from '@/components/BottomNavBar';
 import RisingBubbles from '@/components/RisingBubbles';
 import CoralBackground from '@/components/CoralBackground';
 import { useTheme } from '@/utils/useTheme';
+import ProFeatureGate from '@/components/ProFeatureGate';
 import { useAuth } from '@/utils/auth/useAuth';
 import { authFetch } from '@/utils/auth/getSession';
 import { ACHIEVEMENTS, getAchievementProgress } from '@/data/achievements';
@@ -248,98 +249,12 @@ export default function AchievementsScreen() {
         <AuthGate />
       ) : !isSubscribed ? (
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32 }}>
-          <View
-            style={{
-              backgroundColor: colors.card,
-              borderRadius: 24,
-              padding: 32,
-              alignItems: 'center',
-              borderWidth: 1.5,
-              borderColor: 'rgba(245,158,11,0.55)',
-              width: '100%',
-              shadowColor: '#F59E0B',
-              shadowOffset: { width: 0, height: 0 },
-              shadowOpacity: 0.3,
-              shadowRadius: 24,
-              elevation: 10,
-            }}
-          >
-            {/* Pro badge image — replaces crown circle */}
-            <Image
-              source={{ uri: PRO_BADGE_URL }}
-              style={{ width: 80, height: 80, marginBottom: 18 }}
-              contentFit="contain"
-            />
-            {/* Gold-outlined "Reel-Smart Pro" label */}
-            <Text
-              style={{
-                fontSize: 22,
-                fontWeight: '900',
-                color: isDark ? '#FCD34D' : '#8A5B00',
-                textShadowColor: isDark ? 'rgba(245,158,11,0.6)' : 'transparent',
-                textAlign: 'center',
-                letterSpacing: 0.5,
-                textShadowOffset: { width: 0, height: 0 },
-                textShadowRadius: 12,
-                marginBottom: 6,
-              }}
-            >
-              Reel-Smart Pro
-            </Text>
-            <Text
-              style={{
-                fontSize: 14,
-                fontWeight: '700',
-                color: colors.cardText,
-                marginBottom: 12,
-                textAlign: 'center',
-              }}
-            >
-              Achievements
-            </Text>
-            <Text
-              style={{
-                fontSize: 13,
-                color: colors.cardTextMuted,
-                textAlign: 'center',
-                lineHeight: 20,
-                marginBottom: 24,
-              }}
-            >
-              Upgrade to Reel-Smart Pro to unlock achievements, track your milestones, and compete
-              across {ACHIEVEMENTS.length} fishing challenges.
-            </Text>
-            <TouchableOpacity
-              onPress={() => router.push('/paywall' as any)}
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 10,
-                backgroundColor: isDark ? 'rgba(245,158,11,0.18)' : '#FFF4D6',
-                borderRadius: 999,
-                paddingHorizontal: 28,
-                paddingVertical: 14,
-                borderWidth: 1.5,
-                borderColor: 'rgba(245,158,11,0.7)',
-                shadowColor: '#F59E0B',
-                shadowOffset: { width: 0, height: 4 },
-                shadowOpacity: 0.35,
-                shadowRadius: 12,
-                elevation: 6,
-              }}
-            >
-              <Image
-                source={{ uri: PRO_BADGE_URL }}
-                style={{ width: 22, height: 22 }}
-                contentFit="contain"
-              />
-              <Text
-                style={{ color: isDark ? '#FCD34D' : '#8A5B00', fontWeight: '900', fontSize: 15, letterSpacing: 0.3 }}
-              >
-                Unlock Achievements
-              </Text>
-            </TouchableOpacity>
-          </View>
+          <ProFeatureGate
+            title="Achievements"
+            description={`Upgrade to Reel-Smart Pro to unlock achievements, track your milestones, and compete across ${ACHIEVEMENTS.length} fishing challenges.`}
+            actionLabel="Unlock Achievements"
+            onUpgrade={() => router.push('/paywall' as any)}
+          />
         </View>
       ) : (
         <ScrollView
